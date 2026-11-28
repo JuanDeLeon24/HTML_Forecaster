@@ -267,7 +267,9 @@ function forecastMatch(match, { repos, ratings, params, health = {} }) {
     .filter((l) => Number.isFinite(l.probability))
     .map((l) => {
       const c = confFor(l);
-      return { ...l, label: label(l, names), confidenceScore: c.score, confidenceGrade: c.grade, confidence: round(rankIndex(l.probability, c.score)), confidenceDetail: c };
+      const probs = modelProbsFor(l);
+      const ci = ci95(probs);
+      return { ...l, label: label(l, names), confidenceScore: c.score, confidenceGrade: c.grade, confidence: round(rankIndex(l.probability, c.score)), confidenceDetail: c, ci95: ci, ci95Level: ci95Level(ci.ci95Width) };
     })
     .sort((a, b) => b.confidence - a.confidence);
   output.pick = candidates[0] ?? null;
@@ -433,4 +435,39 @@ function runForecasts(fromSec, toSec, { repos, now = Math.floor(Date.now() / 100
   return summary;
 }
 
-module.exports = { forecastMatch, runForecasts, rescaleMatrix, flattenPredictions, computeCore, marketHealth };
+/**
+ * Calcula intervalo de confianza al 95% (CI95) a partir de las probabilidades de los submodelos.
+ * Usa distribución t de Student para muestras pequeñas (<30) y normal para muestras grandes.
+ * Devuelve { mean, stdDev, ci95: [low, high], ci95Width, bootstrapError, n }
+ */
+function ci95(probs) {
+  const ps = probs.filter((p) => Number.isFinite(p) && p >= 0 && p <= 1);
+  const n = ps.length;
+  if (n === 0) return { mean: null, stdDev: null, ci95: [null, null], ci95Width: null, bootstrapError: null, n: 0 };
+  const mean = ps.reduce((a, b) => a + b, 0) / n;
+  if (n === 1) return { mean, stdDev: 0, ci95: [mean, mean], ci95Width: 0, bootstrapError: 0, n: 1 };
+  const variance = ps.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1);
+  const stdDev = Math.sqrt(variance);
+  const se = stdDev / Math.sqrt(n);
+  // Valor t para 95% CI con n-1 grados de libertad (aproximación)
+  const t95 = n <= 30 ? 2.262 : 1.96; // t(0.025, df=9) ≈ 2.262; normal ≈ 1.96
+  const margin = t95 * se;
+  return {
+    mean: round(mean, 6),
+    stdDev: round(stdDev, 6),
+    ci95: [round(Math.max(0, mean - margin), 6), round(Math.min(1, mean + margin), 6)],
+    ci95Width: round(margin * 2, 6),
+    bootstrapError: round(se, 6),
+    n,
+  };
+}
+
+/** Nivel de confianza basado en el ancho del CI95. */
+function ci95Level(width) {
+  if (width === null || width === undefined) return 'unknown';
+  if (width <= 0.08) return 'high';      // ±4% o menos
+  if (width <= 0.16) return 'medium';    // ±8% o menos
+  return 'low';                          // más de ±8%
+}
+
+module.exports = { forecastMatch, runForecasts, rescaleMatrix, flattenPredictions, computeCore, marketHealth, ci95, ci95Level };
