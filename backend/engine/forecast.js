@@ -264,7 +264,7 @@ function forecastMatch(match, { repos, ratings, params, health = {} }) {
   const candidates = CANDIDATE_LEGS.concat([{ market: '1X2', selection: 'X' }, { market: 'DC', selection: '12' }])
     .map((l) => ({ ...l, line: l.line ?? 0 }))
     .map((l) => ({ ...l, probability: marginal(output, l) }))
-    .filter((l) => l.probability !== undefined && l.probability !== null)
+    .filter((l) => Number.isFinite(l.probability))
     .map((l) => {
       const c = confFor(l);
       return { ...l, label: label(l, names), confidenceScore: c.score, confidenceGrade: c.grade, confidence: round(rankIndex(l.probability, c.score)), confidenceDetail: c };
@@ -304,7 +304,7 @@ function forecastMatch(match, { repos, ratings, params, health = {} }) {
     const [m, sel, line] = k.split('|');
     const leg = { market: m, selection: sel, line: Number(line) };
     const p = marginal(output, leg);
-    if (p === undefined || p === null) continue;
+    if (!Number.isFinite(p)) continue;
     const conf = output.legConfidence[legKey(leg)] ?? confFor(leg).score;
     const v = evaluateValue({ leg: { ...leg, label: label(leg, names) }, probability: p, odds: o.odds, implied: o.implied, impliedNoVig: o.impliedNoVig, overround: o.overround, confidence: conf, health: health[m] ?? null, params });
     value.push(roundDeep(v));

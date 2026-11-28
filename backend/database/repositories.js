@@ -301,6 +301,9 @@ function createRepositories(db) {
   function saveValueBets(forecastId, matchId, rows) {
     db.run('DELETE FROM value_bets WHERE match_id=? AND outcome IS NULL', matchId);
     for (const v of rows) {
+      // Sin probabilidad numérica no hay fila válida (SQLite guardaría NaN como NULL y
+      // la restricción NOT NULL tumbaría todo el pronóstico del partido).
+      if (!Number.isFinite(v.probability) || !Number.isFinite(v.odds)) continue;
       db.run(`INSERT INTO value_bets(forecast_id, match_id, market, selection, line, odds, model_probability, bookmaker_probability, edge_percent,
         expected_value, kelly_fraction, stake, confidence_score, accepted, discard_reason, created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       forecastId, matchId, v.market, v.selection, v.line ?? 0, v.odds, v.probability, v.impliedNoVig ?? v.implied, v.edge, v.ev, v.kelly, v.stake,

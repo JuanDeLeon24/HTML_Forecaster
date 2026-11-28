@@ -14,7 +14,13 @@ function marginal(output, leg) {
   switch (leg.market) {
     case '1X2': return p['1X2'][leg.selection];
     case 'DC': return p.DC[leg.selection];
-    case 'OU': return leg.selection === 'over' ? p.OU.over[leg.line] : 1 - p.OU.over[leg.line];
+    case 'OU': {
+      // Una cuota puede traer una línea que el modelo no calcula (p. ej. 2.25): sin
+      // probabilidad no hay apuesta de valor, y `1 - undefined` daría NaN.
+      const over = p.OU.over[leg.line];
+      if (over === undefined || over === null) return undefined;
+      return leg.selection === 'over' ? over : 1 - over;
+    }
     case 'BTTS': return p.BTTS[leg.selection];
     case 'TEAM_OU': return p.TEAM_OU[leg.selection]?.[leg.line];
     case 'CORNERS': return p.CORNERS ? (leg.selection === 'over' ? p.CORNERS.over[leg.line] : 1 - p.CORNERS.over[leg.line]) : undefined;
