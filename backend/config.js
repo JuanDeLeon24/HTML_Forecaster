@@ -45,6 +45,14 @@ const config = {
     leagues: list(process.env.API_FOOTBALL_LEAGUES || '39,40,140,78,135,61,2,3,848').map(Number),
     minIntervalMs: int(process.env.API_FOOTBALL_INTERVAL_MS, 6500),
   },
+  // NBA (API-Sports / api-sports.io — planes de pago; el gratuito ya está agotado para fútbol)
+  nba: {
+    enabled: process.env.NBA_ENABLED === '1',
+    baseUrl: process.env.NBA_BASE_URL || 'https://v3.football.api-sports.io',
+    apiKey: process.env.NBA_API_KEY || null,
+    season: Number(process.env.NBA_SEASON || 2025),
+    minIntervalMs: int(process.env.NBA_INTERVAL_MS, 6500),
+  },
   whatsapp: {
     enabled: process.env.WHATSAPP_ENABLED === '1',
     autoSend: process.env.WHATSAPP_AUTO === '1',
