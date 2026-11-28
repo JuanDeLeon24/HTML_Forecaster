@@ -88,7 +88,11 @@ CREATE TABLE IF NOT EXISTS odds (
   market     TEXT NOT NULL,        -- 1X2 | DC | OU | BTTS
   selection  TEXT NOT NULL,        -- 1 | X | 2 | 1X | over | yes ...
   line       REAL NOT NULL DEFAULT 0,
-  decimal_odds REAL NOT NULL,
+  decimal_odds REAL NOT NULL,      -- cuota actual (última captura)
+  opening_odds REAL,              -- cuota de apertura (primera captura)
+  closing_odds REAL,              -- cuota de cierre (captura al iniciar/terminar partido)
+  opening_fetched_at INTEGER,      -- cuándo se capturó la apertura
+  closing_fetched_at INTEGER,     -- cuándo se capturó el cierre
   source     TEXT,
   fetched_at INTEGER NOT NULL,
   PRIMARY KEY (match_id, market, selection, line)
@@ -198,8 +202,10 @@ CREATE TABLE IF NOT EXISTS value_bets (
   selection             TEXT NOT NULL,
   line                  REAL NOT NULL DEFAULT 0,
   odds                  REAL NOT NULL,
+  closing_odds REAL,                -- cuota de cierre (si disponible)
   model_probability     REAL NOT NULL,
   bookmaker_probability REAL NOT NULL,
+  closing_implied_no_vig REAL,      -- probabilidad implícita sin margen del cierre
   edge_percent          REAL NOT NULL,
   expected_value        REAL NOT NULL,
   kelly_fraction        REAL NOT NULL,
@@ -207,6 +213,7 @@ CREATE TABLE IF NOT EXISTS value_bets (
   confidence_score      REAL NOT NULL,
   accepted              INTEGER NOT NULL,      -- 1 recomendada, 0 descartada
   discard_reason        TEXT,
+  clv REAL,                  -- Closing Line Value (cierre - apertura)
   outcome               INTEGER,
   profit                REAL,
   created_at            INTEGER NOT NULL

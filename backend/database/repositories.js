@@ -87,12 +87,24 @@ function createRepositories(db) {
     }
   }
 
-  function saveOdds(matchId, odds) {
+  function saveOdds(matchId, odds, matchStartTime = null) {
+    const now = nowSec();
     for (const o of odds) {
       const errs = validateOdds(o);
       if (errs.length) { recordError({ source: o.source ?? 'odds', endpoint: `${matchId}/odds`, error: errs.join('; '), impact: 'cuota descartada' }); continue; }
-      db.run(`INSERT OR REPLACE INTO odds(match_id,market,selection,line,decimal_odds,source,fetched_at)
-              VALUES(?,?,?,?,?,?,?)`, matchId, o.market, o.selection, o.line ?? 0, o.decimalOdds, o.source ?? null, nowSec());
+      // Si ya existe una fila, leer la apertura previa para no sobrescribirla.
+      const existing = db.get('SELECT opening_odds, opening_fetched_at FROM odds WHERE match_id=? AND market=? AND selection=? AND line=?',
+        matchId, o.market, o.selection, o.line ?? 0);
+      const opening = existing && existing.opening_odds !== null ? existing.opening_odds : o.decimalOdds;
+      const openingFetched = existing && existing.opening_fetched_at !== null ? existing.opening_fetched_at : now;
+      let closing = null, closingFetched = null;
+      // Si el partido ha iniciado o terminado, capturamos el cierre.
+      if (matchStartTime !== null && now >= matchStartTime) {
+        closing = o.decimalOdds;
+        closingFetched = now;
+      }
+      db.run(`INSERT OR REPLACE INTO odds(match_id,market,selection,line,decimal_odds,opening_odds,closing_odds,opening_fetched_at,closing_fetched_at,source,fetched_at)
+              VALUES(?,?,?,?,?,?,?,?,?,?,?)`, matchId, o.market, o.selection, o.line ?? 0, o.decimalOdds, opening, closing, openingFetched, closingFetched, o.source ?? null, now);
     }
   }
 
@@ -304,10 +316,10 @@ function createRepositories(db) {
       // Sin probabilidad numérica no hay fila válida (SQLite guardaría NaN como NULL y
       // la restricción NOT NULL tumbaría todo el pronóstico del partido).
       if (!Number.isFinite(v.probability) || !Number.isFinite(v.odds)) continue;
-      db.run(`INSERT INTO value_bets(forecast_id, match_id, market, selection, line, odds, model_probability, bookmaker_probability, edge_percent,
-        expected_value, kelly_fraction, stake, confidence_score, accepted, discard_reason, created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      forecastId, matchId, v.market, v.selection, v.line ?? 0, v.odds, v.probability, v.impliedNoVig ?? v.implied, v.edge, v.ev, v.kelly, v.stake,
-      v.confidence, v.accepted ? 1 : 0, v.discardReason ?? null, nowSec());
+      db.run(`INSERT INTO value_bets(forecast_id, match_id, market, selection, line, odds, closing_odds, model_probability, bookmaker_probability, closing_implied_no_vig, edge_percent,
+        expected_value, kelly_fraction, stake, confidence_score, accepted, discard_reason, clv, created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      forecastId, matchId, v.market, v.selection, v.line ?? 0, v.odds, v.closingOdds ?? null, v.probability, v.impliedNoVig ?? v.implied, v.closingImpliedNoVig ?? null, v.edge, v.ev, v.kelly, v.stake,
+      v.confidence, v.accepted ? 1 : 0, v.discardReason ?? null, v.clv ?? null, nowSec());
     }
   }
 

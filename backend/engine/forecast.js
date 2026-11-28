@@ -306,7 +306,7 @@ function forecastMatch(match, { repos, ratings, params, health = {} }) {
     const p = marginal(output, leg);
     if (!Number.isFinite(p)) continue;
     const conf = output.legConfidence[legKey(leg)] ?? confFor(leg).score;
-    const v = evaluateValue({ leg: { ...leg, label: label(leg, names) }, probability: p, odds: o.odds, implied: o.implied, impliedNoVig: o.impliedNoVig, overround: o.overround, confidence: conf, health: health[m] ?? null, params });
+    const v = evaluateValue({ leg: { ...leg, label: label(leg, names) }, probability: p, odds: o.odds, closingOdds: o.closingOdds, implied: o.implied, closingImplied: o.closingImplied, impliedNoVig: o.impliedNoVig, closingImpliedNoVig: o.closingImpliedNoVig, overround: o.overround, confidence: conf, health: health[m] ?? null, params, clv: o.clv });
     value.push(roundDeep(v));
   }
   value.sort((a, b) => Number(b.accepted) - Number(a.accepted) || b.ev - a.ev);

@@ -168,6 +168,44 @@ function buildTeamProfile(teamId, rows, venue, baseline, refTime, params = confi
       totals: cardGames.map((g) => g.cardsFor + g.cardsAgainst),
     },
     xg: { n: xgGames.length, for: mean(xgGames.map((g) => g.xgFor)), against: mean(xgGames.map((g) => g.xgAgainst)) },
+    // --- Métricas xG avanzadas ---
+    xgForm5: mean(games.slice(0, 5).map((g) => g.xgFor).filter((x) => x !== null)),
+    xgForm10: mean(games.slice(0, 10).map((g) => g.xgFor).filter((x) => x !== null)),
+    xgaForm5: mean(games.slice(0, 5).map((g) => g.xgAgainst).filter((x) => x !== null)),
+    xgaForm10: mean(games.slice(0, 10).map((g) => g.xgAgainst).filter((x) => x !== null)),
+    xgDifferential: (() => {
+      const xg10 = mean(games.slice(0, 10).map((g) => g.xgFor).filter((x) => x !== null));
+      const xga10 = mean(games.slice(0, 10).map((g) => g.xgAgainst).filter((x) => x !== null));
+      return xg10 !== null && xga10 !== null ? xg10 - xga10 : null;
+    })(),
+    // Pressure Rating: intensidad ofensiva (tiros y tiros al arco por partido, últimos 10, escala 0-100)
+    pressureRating: (() => {
+      const last10 = games.slice(0, 10);
+      const shots = last10.filter((g) => g.shotsFor !== null);
+      if (!shots.length) return null;
+      const avgShots = mean(shots.map((g) => g.shotsFor));
+      const avgSot = mean(last10.filter((g) => g.sotFor !== null).map((g) => g.sotFor));
+      // Normalizar: 10 tiros por partido = 100 puntos
+      return Math.min(100, Math.round(((avgShots ?? 0) + (avgSot ?? 0)) / 20 * 100));
+    })(),
+    // Conversion Rate: goles reales / xG esperado (detecta sobre/infravaloración en finalización)
+    conversionRate: (() => {
+      const goals = games.reduce((s, g) => s + (g.gf ?? 0), 0);
+      const xg = mean(xgGames.map((g) => g.xgFor));
+      return xg !== null && xg > 0 ? goals / xg : null;
+    })(),
+    // Finishing Index: eficiencia ofensiva (goles anotados vs xG esperado)
+    finishingIndex: (() => {
+      const goals = games.reduce((s, g) => s + (g.gf ?? 0), 0);
+      const xg = mean(xgGames.map((g) => g.xgFor));
+      return xg !== null && xg > 0 ? goals / xg : null;
+    })(),
+    // Goalkeeping Index: solidez defensiva (xGA esperado vs goles recibidos reales)
+    goalkeepingIndex: (() => {
+      const goalsConceded = games.reduce((s, g) => s + (g.ga ?? 0), 0);
+      const xga = mean(xgGames.map((g) => g.xgAgainst));
+      return xga !== null && xga > 0 ? xga / goalsConceded : null;
+    })(),
     latestMatchTime: games[0]?.startTime ?? null,
     matches: games.slice(0, 10).map((g) => ({ matchId: g.matchId, startTime: g.startTime, isHome: g.isHome, gf: g.gf, ga: g.ga, result: g.result })),
   };

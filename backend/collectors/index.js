@@ -80,7 +80,7 @@ async function runDailyCollection(date, { provider, repos, onProgress = () => {}
         }
         if (canSpend()) {
           const odds = await provider.getOdds(m.id);
-          if (odds.length) { repos.saveOdds(m.id, odds); summary.odds += 1; }
+          if (odds.length) { repos.saveOdds(m.id, odds, m.start_time); summary.odds += 1; }
         }
       } catch (err) {
         summary.errors.push({ matchId: m.id, error: err.message });
