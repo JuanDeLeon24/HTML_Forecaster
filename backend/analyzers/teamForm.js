@@ -206,6 +206,21 @@ function buildTeamProfile(teamId, rows, venue, baseline, refTime, params = confi
       const xga = mean(xgGames.map((g) => g.xgAgainst));
       return xga !== null && xga > 0 ? xga / goalsConceded : null;
     })(),
+    // Strength of Schedule: fuerza relativa de los rivales recientes (últimos 10).
+    // sosAttack: cuánto anotan los rivales (media de goles en contra del equipo = goles del rival).
+    // sosDefense: cuánto reciben los rivales (media de goles a favor del equipo = goles recibidos por el rival).
+    // Normalizado por la media de goles del pool para comparar entre ligas.
+    sos: (() => {
+      const last10 = games.slice(0, 10);
+      const avgGoalsConcededByTeam = mean(last10.map((g) => g.ga)); // goles que anotaron los rivales
+      const avgGoalsScoredByTeam = mean(last10.map((g) => g.gf));   // goles que recibieron los rivales
+      const leagueAvg = baseline?.home !== null && baseline?.away !== null ? (baseline.home + baseline.away) / 2 : 1.35;
+      return {
+        attack: leagueAvg > 0 ? avgGoalsConcededByTeam / leagueAvg : null, // >1 = rivales atacan fuerte
+        defense: leagueAvg > 0 ? avgGoalsScoredByTeam / leagueAvg : null,   // >1 = rivales defienden débil (reciben muchos)
+        n: last10.length,
+      };
+    })(),
     latestMatchTime: games[0]?.startTime ?? null,
     matches: games.slice(0, 10).map((g) => ({ matchId: g.matchId, startTime: g.startTime, isHome: g.isHome, gf: g.gf, ga: g.ga, result: g.result })),
   };

@@ -10,14 +10,22 @@
 const config = require('../config');
 const { countOver, variance, round } = require('../lib/math');
 
-function countModel(home, away, h2hAvg, h2hN, lines, key, params = config.model) {
+function countModel(home, away, h2hAvg, h2hN, lines, key, params = config.model, { homeFor, homeAgainst, homeN, awayFor, awayAgainst, awayN } = {}) {
   const hp = home[key];
   const ap = away[key];
+  // Validación de muestra usando los TOTALES globales del perfil (no los por sede)
   if (hp.n < params.minStatsSample || ap.n < params.minStatsSample) {
     return { available: false, reason: `Muestra insuficiente de estadísticas (local ${hp.n}, visitante ${ap.n}; mínimo ${params.minStatsSample})`, homeN: hp.n, awayN: ap.n };
   }
-  const eh = (hp.for + ap.against) / 2;
-  const ea = (ap.for + hp.against) / 2;
+  // Usar valores por sede si se proporcionan, si no usar los globales del perfil
+  const forHome = homeFor ?? hp.for;
+  const againstHome = homeAgainst ?? hp.against;
+  const forAway = awayFor ?? ap.for;
+  const againstAway = awayAgainst ?? ap.against;
+  const nHome = homeN ?? hp.n;
+  const nAway = awayN ?? ap.n;
+  const eh = (forHome + againstAway) / 2;
+  const ea = (forAway + againstHome) / 2;
   let total = eh + ea;
   let h2hWeight = 0;
   if (h2hN > 0 && h2hAvg !== null) {
@@ -35,7 +43,7 @@ function countModel(home, away, h2hAvg, h2hN, lines, key, params = config.model)
   }
   return {
     available: true, expected: total, home: eh, away: ea, variance: v, distribution: dist, h2hWeight,
-    homeN: hp.n, awayN: ap.n, over: probs,
+    homeN: nHome, awayN: nAway, over: probs,
     summary: `E=${round(total, 2)} (local ${round(eh, 2)}, visitante ${round(ea, 2)}), var=${round(v, 2)}, ${dist}`,
   };
 }

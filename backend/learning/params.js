@@ -1,12 +1,21 @@
 'use strict';
-/** Parámetros efectivos = configuración por defecto + valores aprendidos (si existen). */
+/** Parámetros efectivos = configuración por defecto + valores aprendidos (si existen).
+ * Si se pasa tournamentId, busca pesos específicos de ese torneo; si no hay,
+ * usa los pesos globales. */
 const config = require('../config');
 
-function getModelParams(repos) {
+function getModelParams(repos, tournamentId = null) {
   const p = JSON.parse(JSON.stringify(config.model));
   const learned = {};
-  const ens = repos.getParam('ensemble_weights');
-  if (ens) { p.ensemble = ens.value; learned.ensemble = { sampleSize: ens.sampleSize, updatedAt: ens.updatedAt }; }
+  // Pesos del ensamble: por torneo si existe, si no globales
+  let ens = null;
+  if (tournamentId) {
+    ens = repos.getParam(`ensemble_weights:${tournamentId}`);
+  }
+  if (!ens) {
+    ens = repos.getParam('ensemble_weights');
+  }
+  if (ens) { p.ensemble = ens.value; learned.ensemble = { sampleSize: ens.sampleSize, updatedAt: ens.updatedAt, tournamentId: ens.tournamentId || 'global' }; }
   const rho = repos.getParam('dixon_coles_rho');
   if (rho) { p.dixonColesRho = rho.value; learned.dixonColesRho = { sampleSize: rho.sampleSize, updatedAt: rho.updatedAt }; }
   const logisticModel = repos.getParam('logistic_model');
