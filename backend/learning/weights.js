@@ -28,13 +28,25 @@ const MODELS = ['poisson', 'elo', 'weighted', 'xg', 'logistic'];
 const now = () => Math.floor(Date.now() / 1000);
 
 /** Partidos 1X2 liquidados con la probabilidad de cada submodelo, en orden cronológico. */
-function collect1X2(repos) {
+function collect1X2(repos, tournamentId = null) {
   const rows = repos.settledPredictions({ market: '1X2' });
   const byF = new Map();
   for (const r of rows) {
     if (!r.components_json) continue;
     if (!byF.has(r.forecast_id)) byF.set(r.forecast_id, { t: r.start_time });
     byF.get(r.forecast_id)[r.selection] = { c: JSON.parse(r.components_json), o: r.outcome };
+  }
+  // Filtrar por torneo si se especifica
+  if (tournamentId) {
+    const filtered = new Map();
+    for (const [fid, g] of byF) {
+      // Necesitamos el tournament_id del match; lo obtenemos de la primera predicción
+      const matchRow = rows.find((r) => r.forecast_id === fid);
+      if (matchRow && matchRow.tournament_id === tournamentId) {
+        filtered.set(fid, g);
+      }
+    }
+    return [...filtered.values()].filter((g) => g['1'] && g.X && g['2']).sort((a, b) => a.t - b.t);
   }
   return [...byF.values()].filter((g) => g['1'] && g.X && g['2']).sort((a, b) => a.t - b.t);
 }
@@ -75,17 +87,18 @@ function optimize(groups, available) {
   return best;
 }
 
-function learnEnsembleWeights(repos, { current, minSamples = config.model.minLearningSample } = {}) {
+function learnEnsembleWeights(repos, { current, minSamples = config.model.minLearningSample, tournamentId = null } = {}) {
   const started = now();
-  const groups = collect1X2(repos);
-  const cur = current || repos.getParam?.('ensemble_weights')?.value || config.model.ensemble;
+  const groups = collect1X2(repos, tournamentId);
+  const paramKey = tournamentId ? `ensemble_weights:${tournamentId}` : 'ensemble_weights';
+  const cur = current || repos.getParam?.(paramKey)?.value || config.model.ensemble;
   const record = (adopted, reason, extra = {}) => {
     repos.recordTraining?.({ model_name: 'ensemble_weights', training_samples: extra.train ?? groups.length, validation_samples: extra.test ?? 0, brier: extra.brier ?? null, baseline_brier: extra.base ?? null, adopted, reason, started_at: started });
   };
   if (groups.length < minSamples) {
-    const reason = `Se necesitan ≥${minSamples} partidos 1X2 liquidados (hay ${groups.length}). Pesos sin cambios.`;
+    const reason = `Se necesitan ≥${minSamples} partidos 1X2 liquidados${tournamentId ? ` para torneo ${tournamentId}` : ''} (hay ${groups.length}). Pesos sin cambios.`;
     record(false, reason);
-    return { updated: false, reason, sampleSize: groups.length };
+    return { updated: false, reason, sampleSize: groups.length, tournamentId };
   }
   const available = MODELS.filter((m) => groups.filter((g) => g['1'].c[m] !== null && g['1'].c[m] !== undefined).length >= minSamples / 2);
 
@@ -105,7 +118,7 @@ function learnEnsembleWeights(repos, { current, minSamples = config.model.minLea
   }
   const imp = pairedImprovement(lossBase, lossCand);
   const avgInSample = folds ? inSampleGain / folds : 0;
-  const metric = { folds, holdoutN: imp.n, holdoutImprovement: imp.mean, se: imp.se, t: imp.t, inSampleImprovement: avgInSample, available };
+  const metric = { folds, holdoutN: imp.n, holdoutImprovement: imp.mean, se: imp.se, t: imp.t, inSampleImprovement: avgInSample, available, tournamentId };
 
   let reason = null;
   if (imp.mean <= 0.0002) reason = 'Los pesos optimizados no mejoran fuera de muestra de forma relevante (≥ 0.0002 de Brier).';
@@ -114,7 +127,7 @@ function learnEnsembleWeights(repos, { current, minSamples = config.model.minLea
   if (reason) {
     record(false, reason, { test: imp.n, brier: null, base: null });
     log.info('Pesos del ensamble sin cambios', { reason, ...metric });
-    return { updated: false, reason, sampleSize: groups.length, metric };
+    return { updated: false, reason, sampleSize: groups.length, tournamentId, metric };
   }
 
   // Validado: optimizar con todos los datos y encoger hacia los pesos actuales según la muestra
@@ -125,10 +138,10 @@ function learnEnsembleWeights(repos, { current, minSamples = config.model.minLea
   metric.brierBefore = meanLoss(groups, cur);
   metric.brierAfter = meanLoss(groups, w);
   metric.brierSingle = Object.fromEntries(available.map((m) => [m, meanLoss(groups, { [m]: 1 })]));
-  repos.setParam('ensemble_weights', w, groups.length, metric);
-  record(true, `Mejora fuera de muestra ${imp.mean.toFixed(5)} (t=${imp.t.toFixed(2)})`, { test: imp.n, brier: metric.brierAfter, base: metric.brierBefore });
-  log.info('Pesos del ensamble actualizados', { w, n: groups.length });
-  return { updated: true, weights: w, sampleSize: groups.length, metric };
+  repos.setParam(paramKey, w, groups.length, { ...metric, tournamentId });
+  record(true, `Mejora fuera de muestra ${imp.mean.toFixed(5)} (t=${imp.t.toFixed(2)})${tournamentId ? ` torneo ${tournamentId}` : ''}`, { test: imp.n, brier: metric.brierAfter, base: metric.brierBefore });
+  log.info('Pesos del ensamble actualizados', { w, n: groups.length, tournamentId });
+  return { updated: true, weights: w, sampleSize: groups.length, tournamentId, metric };
 }
 
 /** Regresión logística: se adopta solo si supera a Poisson-DC fuera de muestra. */
@@ -192,9 +205,34 @@ function learnRho(repos, { minSamples = 150 } = {}) {
 function learnAll(repos) {
   const groups = collect1X2(repos);
   const drift = detectDrift(groups.map((g) => blendLoss(g, repos.getParam('ensemble_weights')?.value || config.model.ensemble)).filter((x) => x !== null));
+
+  // Aprendizaje de pesos del ensamble global
+  const ensembleGlobal = drift.drift
+    ? { updated: false, reason: `Deriva detectada (z=${drift.z.toFixed(2)}): se congelan los pesos hasta estabilizar.` }
+    : learnEnsembleWeights(repos);
+
+  // Aprendizaje de pesos del ensamble por torneo (solo torneos con muestra suficiente)
+  const ensembleByTournament = {};
+  try {
+    const tournaments = repos.tournamentsList?.() ?? [];
+    for (const t of tournaments) {
+      if (!t.id) continue;
+      const r = learnEnsembleWeights(repos, { tournamentId: t.id });
+      if (r.updated) {
+        ensembleByTournament[t.id] = r.weights;
+      } else if (r.sampleSize >= config.model.minLearningSample) {
+        // Torneo con muestra pero sin mejora: mantener pesos globales para este torneo
+        ensembleByTournament[t.id] = null;
+      }
+    }
+  } catch (e) {
+    log.warn('No se pudo aprender pesos por torneo', { error: e.message });
+  }
+
   const result = {
     logistic: learnLogistic(repos),
-    ensemble: drift.drift ? { updated: false, reason: `Deriva detectada (z=${drift.z.toFixed(2)}): se congelan los pesos hasta estabilizar.` } : learnEnsembleWeights(repos),
+    ensemble: ensembleGlobal,
+    ensembleByTournament,
     calibration: learnCalibration(repos),
     rho: learnRho(repos),
     drift,
