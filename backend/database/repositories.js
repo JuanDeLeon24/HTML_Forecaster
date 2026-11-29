@@ -87,24 +87,36 @@ function createRepositories(db) {
     }
   }
 
+  function saveHistoricalOdds(matchId, rows) {
+    for(const o of rows||[]){
+      if(validateOdds(o).length||!['historical_opening','historical_closing'].includes(o.phase)||typeof o.source!=='string'||!o.source)continue;
+      db.run('INSERT OR REPLACE INTO historical_odds(match_id,market,selection,line,source,phase,decimal_odds,imported_at) VALUES(?,?,?,?,?,?,?,?)',matchId,o.market,o.selection,o.line??0,o.source,o.phase,o.decimalOdds,nowSec());
+    }
+  }
+  function historicalOddsFor(matchId) {return db.all('SELECT * FROM historical_odds WHERE match_id=?',matchId);}
   function saveOdds(matchId, odds, matchStartTime = null) {
-    const now = nowSec();
-    for (const o of odds) {
-      const errs = validateOdds(o);
-      if (errs.length) { recordError({ source: o.source ?? 'odds', endpoint: `${matchId}/odds`, error: errs.join('; '), impact: 'cuota descartada' }); continue; }
-      // Si ya existe una fila, leer la apertura previa para no sobrescribirla.
-      const existing = db.get('SELECT opening_odds, opening_fetched_at FROM odds WHERE match_id=? AND market=? AND selection=? AND line=?',
-        matchId, o.market, o.selection, o.line ?? 0);
-      const opening = existing && existing.opening_odds !== null ? existing.opening_odds : o.decimalOdds;
-      const openingFetched = existing && existing.opening_fetched_at !== null ? existing.opening_fetched_at : now;
-      let closing = null, closingFetched = null;
-      // Si el partido ha iniciado o terminado, capturamos el cierre.
-      if (matchStartTime !== null && now >= matchStartTime) {
-        closing = o.decimalOdds;
-        closingFetched = now;
+    const now=nowSec(), match=getMatch(matchId), kickoff=match?.start_time??matchStartTime;
+    if(!match||match.status!=='notstarted'||!Number.isFinite(kickoff)||now>=kickoff)return;
+    // One acquisition batch replaces each market group; no combining stale outcomes.
+    const groups=new Map();
+    for(const o of odds){
+      if(validateOdds(o).length||o.phase)continue;
+      const k=o.market+'|'+(o.line??0);
+      if(!groups.has(k))groups.set(k,[]);groups.get(k).push(o);
+    }
+    for(const rows of groups.values()){
+      const source=rows[0].source??null;
+      const selections=new Set(rows.map(o=>o.selection));
+      if(selections.size!==rows.length||rows.some(o=>(o.source??null)!==source))continue;
+      const market=rows[0].market,line=rows[0].line??0;
+      const existing=db.all('SELECT * FROM odds WHERE match_id=? AND market=? AND line=?',matchId,market,line);
+      db.run('DELETE FROM odds WHERE match_id=? AND market=? AND line=?',matchId,market,line);
+      for(const o of rows){
+        const old=existing.find(x=>x.selection===o.selection&&x.source===source&&x.fetched_at<kickoff);
+        const opening=old?.opening_odds??o.decimalOdds,openingFetched=old?.opening_fetched_at??now;
+        // Last observed pre-kickoff quote, not an official closing price.
+        db.run('INSERT INTO odds(match_id,market,selection,line,decimal_odds,opening_odds,opening_fetched_at,source,fetched_at) VALUES(?,?,?,?,?,?,?,?,?)',matchId,market,o.selection,line,o.decimalOdds,opening,openingFetched,source,now);
       }
-      db.run(`INSERT OR REPLACE INTO odds(match_id,market,selection,line,decimal_odds,opening_odds,closing_odds,opening_fetched_at,closing_fetched_at,source,fetched_at)
-              VALUES(?,?,?,?,?,?,?,?,?,?,?)`, matchId, o.market, o.selection, o.line ?? 0, o.decimalOdds, opening, closing, openingFetched, closingFetched, o.source ?? null, now);
     }
   }
 
@@ -284,7 +296,7 @@ function createRepositories(db) {
 
   /** Predicciones liquidadas con filtros opcionales (para métricas e historial). */
   function settledPredictions({ from, to, market, tournamentId, teamId, onlyPicks, limit } = {}) {
-    const where = ['p.outcome IS NOT NULL', 'p.void=0'];
+    const where = ['p.outcome IS NOT NULL', 'p.void=0', 'p.created_at < m.start_time'];
     const args = [];
     if (from) { where.push('m.start_time >= ?'); args.push(from); }
     if (to) { where.push('m.start_time < ?'); args.push(to); }
@@ -292,7 +304,7 @@ function createRepositories(db) {
     if (tournamentId) { where.push('m.tournament_id = ?'); args.push(tournamentId); }
     if (teamId) { where.push('(m.home_team_id = ? OR m.away_team_id = ?)'); args.push(teamId, teamId); }
     if (onlyPicks) where.push('p.is_pick = 1');
-    return db.all(`SELECT p.*, m.start_time, m.tournament_name FROM predictions p JOIN matches m ON m.id=p.match_id
+    return db.all(`SELECT p.*, m.start_time, m.tournament_name, m.tournament_id FROM predictions p JOIN matches m ON m.id=p.match_id
       WHERE ${where.join(' AND ')} ORDER BY m.start_time DESC ${limit ? 'LIMIT ' + Number(limit) : ''}`, ...args);
   }
 
@@ -318,7 +330,7 @@ function createRepositories(db) {
   /** λ de cada pronóstico (última versión) cuyo partido terminó: para ajustar ρ de Dixon-Coles. */
   function settledLambdas() {
     return db.all(`SELECT f.output_json, m.home_goals, m.away_goals FROM forecasts f JOIN matches m ON m.id=f.match_id
-      WHERE f.is_latest=1 AND m.status='finished' AND m.home_goals IS NOT NULL`)
+      WHERE f.is_latest=1 AND f.created_at<m.start_time AND m.status='finished' AND m.home_goals IS NOT NULL`)
       .map((r) => ({ o: JSON.parse(r.output_json), homeGoals: r.home_goals, awayGoals: r.away_goals }))
       .filter((r) => r.o.status === 'ok' && r.o.lambdas)
       .map((r) => ({ lambdaHome: r.o.lambdas.home, lambdaAway: r.o.lambdas.away, homeGoals: r.homeGoals, awayGoals: r.awayGoals }));
@@ -327,7 +339,7 @@ function createRepositories(db) {
   /** Pronósticos (última versión) de partidos terminados con su resultado 1X2: para entrenar ML. */
   function settledForecastOutputs() {
     return db.all(`SELECT f.output_json, m.home_goals, m.away_goals, m.start_time FROM forecasts f JOIN matches m ON m.id=f.match_id
-      WHERE f.is_latest=1 AND m.status='finished' AND m.home_goals IS NOT NULL ORDER BY m.start_time`)
+      WHERE f.is_latest=1 AND f.created_at<m.start_time AND m.status='finished' AND m.home_goals IS NOT NULL ORDER BY m.start_time`)
       .map((r) => ({ output: JSON.parse(r.output_json), t: r.start_time, result: r.home_goals > r.away_goals ? '1' : r.home_goals === r.away_goals ? 'X' : '2' }))
       .filter((r) => r.output.status === 'ok');
   }
@@ -494,7 +506,7 @@ function createRepositories(db) {
 
   return {
     tx: (fn) => db.tx(fn),
-    upsertTeam, upsertTournament, upsertMatch, saveStats, saveIncidents, linkH2H, saveStandings, saveOdds,
+    upsertTeam, upsertTournament, upsertMatch, saveStats, saveIncidents, linkH2H, saveStandings, saveOdds, saveHistoricalOdds, historicalOddsFor,
     getMatch, matchesBetween, matchTimesBetween, teamHistory, h2hHistory, hasStats, allFinishedMatches, goalBaseline, xgBaseline, standingFor,
     oddsFor, incidentsFor, statsFor, saveForecast, latestForecast, forecastsBetween, predictionsForForecast,
     openPredictionMatches, openPredictionsFor, settlePrediction, setPostAnalysis, settledPredictions, history,
