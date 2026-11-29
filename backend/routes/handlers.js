@@ -8,8 +8,8 @@ const config = require('../config');
 const services = require('../services');
 const jobs = require('../lib/jobs');
 const { getProvider } = require('../providers');
-const { refreshLive } = require('../collectors/live');
-const { analyzeLive } = require('../engine/live');
+const { refreshLive, captureOne, settleFinished } = require('../collectors/live');
+const { validLeg, liveProbability } = require('../engine/live');
 const { evaluateValue } = require('../engine/valueBets');
 const { marginal } = require('../engine/combinations');
 const { sendWhatsApp, buildTopMessage } = require('../lib/whatsapp');
@@ -162,113 +162,58 @@ const routes = [
   }],
 
   ['GET', '/live', async ({ query }) => {
-    const date = dateOf(query);
-    const repos = services.getRepos();
-    let refreshed = null;
-    let refreshError = null;
-    try { refreshed = (await refreshLive({ provider: getProvider(), repos, date })).summary; } catch (err) { refreshError = err.message; }
-    const [from, to] = services.dayRange(date);
-    const matches = repos.matchesBetween(from, to).filter((m) => m.status === 'inprogress').map((m) => {
-      const forecast = repos.latestForecast(m.id);
-      return { match: m, stats: repos.statsFor(m.id), live: analyzeLive(m, repos.statsFor(m.id), repos.incidentsFor(m.id), forecast?.output) };
+    const date=dateOf(query);
+    const {summary,live}=await refreshLive({provider:getProvider(),repos:services.getRepos(),date});
+    return {date,count:live.length,refreshed:summary,refreshError:summary.errors?'Una o más capturas fallaron; solo se muestran capturas válidas.':null,matches:live,mode:'paper',calibratedLive:false};
+  }],
+  // Observación experimental en papel. No ejecuta ni recomienda apuestas reales.
+  ['POST', '/live-bet', async ({body})=>{
+    const b=body||{}, repos=services.getRepos();
+    const leg={market:b.market,selection:b.selection,line:b.line??0};
+    if(!validLeg(leg)||typeof b.matchId!=='string'||!Number.isSafeInteger(b.snapshotId))throw new ApiError(400,'Mercado o instantánea inválidos');
+    if(typeof b.stake!=='number'||!Number.isFinite(b.stake)||b.stake<.01||b.stake>1||Math.abs(b.stake*100-Math.round(b.stake*100))>1e-8)throw new ApiError(400,'Exposición virtual entre 0,01 y 1 unidad, con dos decimales');
+    if(typeof b.odds!=='number'||!Number.isFinite(b.odds)||b.odds<=1||b.odds>1000||typeof b.source!=='string'||!b.source.trim()||b.source.length>80||b.confirmed!==true)throw new ApiError(400,'Introduce una cuota observada manualmente, fuente y confirmación; no se inventan cuotas');
+    const old=repos.liveSnapshot(b.snapshotId), now=nowSec();
+    if(!old||old.match_id!==b.matchId||now-old.captured_at>45||now<old.captured_at||!Number.isInteger(b.observedAt)||b.observedAt<old.captured_at||b.observedAt>now||now-b.observedAt>30)throw new ApiError(422,'Instantánea o cuota caducada; actualiza y vuelve a confirmar');
+    let fresh;
+    try{fresh=await captureOne({provider:getProvider(),repos,matchId:b.matchId});}
+    catch(e){throw new ApiError(502,'No se pudo verificar el partido; observación rechazada');}
+    const prev=old.payload.match, m=fresh?.match;
+    if(!m||m.livePeriod!==prev.livePeriod||m.home_goals!==prev.home_goals||m.away_goals!==prev.away_goals||m.liveMinute!==prev.liveMinute||m.minuteEstimated!==false||fresh.live.minute===null||fresh.live.minute>=85||nowSec()-b.observedAt>45)throw new ApiError(422,'Cambió el estado, reloj estimado o cuota caducada; no se registra');
+    if(!fresh.stats.available||fresh.incidents===null||fresh.live.quality?.statPairs<2)throw new ApiError(422,'Estadísticas o incidencias insuficientes');
+    // Compare red/card/corner state so a material event invalidates a previously observed quote.
+    for(const k of ['home_red','away_red','home_yellow','away_yellow','home_corners','away_corners'])if(fresh.stats[k]!==old.payload.stats[k])throw new ApiError(422,'Cambió una estadística relevante; actualiza la cuota');
+    const p=liveProbability(fresh.live,leg);
+    if(!Number.isFinite(p)||p<=0||p>=1)throw new ApiError(422,'Mercado no disponible o ya resuelto');
+    // Prices are self-reported observations only. Raw implied probability is not no-vig.
+    const implied=1/b.odds, stake=b.stake;
+    const [dayStart,dayEnd]=services.dayRange(today());
+    const result=repos.tx(()=>{
+      const open=repos.openLiveBetsAll();
+      const day=repos.liveBetsBetween(dayStart,dayEnd);
+      if(open.some(x=>x.match_id===b.matchId)||day.some(x=>x.match_id===b.matchId&&x.market===leg.market&&x.selection===leg.selection&&x.line===leg.line))throw new ApiError(409,'Ya existe una observación virtual para este partido');
+      if(open.reduce((sum,x)=>sum+x.stake,0)+stake>5||day.reduce((sum,x)=>sum+x.stake,0)+stake>5)throw new ApiError(422,'Límite de exposición virtual alcanzado');
+      const insert=repos.saveLiveBet({matchId:b.matchId,...leg,odds:b.odds,liveOdds:b.odds,modelProbability:p,impliedProbability:implied,edgePercent:p-implied,expectedValue:p*b.odds-1,kellyFraction:0,stake,confidenceScore:0,minute:fresh.live.minute,homeGoalsAtBet:m.home_goals,awayGoalsAtBet:m.away_goals});
+      const betId=Number(insert.lastInsertRowid);
+      repos.saveLiveQuote({snapshotId:fresh.snapshotId,betId,observedAt:b.observedAt,source:b.source.trim(),...leg,odds:b.odds});
+      return betId;
     });
-    return { date, count: matches.length, refreshed, refreshError, matches };
+    return {status:201,body:{betId:result,mode:'paper',provenance:'manual_unverified',calibratedLive:false,message:'Observación simulada registrada. No se realizó ninguna apuesta.'}};
   }],
-
-  /** Colocar una apuesta en vivo (live betting) durante un partido en curso. */
-  ['POST', '/live-bet', async ({ query, body }) => {
-    const repos = services.getRepos();
-    const { matchId, market, selection, line, stake } = body || {};
-    if (!matchId || !market || !selection || !stake || stake <= 0) {
-      throw new ApiError(400, 'Se requieren: matchId, market, selection, stake (>0)');
-    }
-    const match = repos.getMatch(matchId);
-    if (!match) throw new ApiError(404, 'Partido no encontrado');
-    if (match.status !== 'inprogress') throw new ApiError(400, 'El partido no está en vivo');
-    const forecast = repos.latestForecast(match.id);
-    if (!forecast || forecast.output.status !== 'ok') {
-      throw new ApiError(400, 'No hay pronóstico disponible para este partido');
-    }
-    const stats = repos.statsFor(match.id);
-    const incidents = repos.incidentsFor(match.id);
-    const now = Math.floor(Date.now() / 1000);
-    const live = analyzeLive(match, stats, incidents, forecast.output, now);
-    if (!live.probabilities) throw new ApiError(400, 'No se pudieron calcular probabilidades en vivo');
-
-    // Calcular probabilidad del modelo para la selección elegida
-    const leg = { market, selection, line: Number(line ?? 0) };
-    const p = marginal(live.probabilities, leg);
-    if (!Number.isFinite(p) || p <= 0 || p >= 1) {
-      throw new ApiError(400, 'Selección no válida para este mercado en vivo');
-    }
-
-    // Buscar cuota del mercado si existe (odds guardadas)
-    const oddsRows = repos.oddsFor(match.id);
-    const oddRow = oddsRows.find((o) => o.market === market && o.selection === selection && (o.line ?? 0) === (Number(line ?? 0)));
-    const decimalOdds = oddRow?.decimal_odds ?? null;
-    if (!decimalOdds || decimalOdds <= 1) {
-      // Si no hay cuota guardada, calcular cuota justa desde probabilidad del modelo con un margen asumido
-      const fairOdds = 1 / p;
-      const assumedOverround = 0.05; // 5% margen de la casa
-      const decimalOddsCalc = fairOdds / (1 - assumedOverround / 2);
-      // Usar la cuota justa como referencia pero marcar como estimada
-    }
-    const oddsToUse = decimalOdds ?? (1 / p) / (1 - 0.025);
-
-    const impliedProb = 1 / oddsToUse;
-    const edge = p - impliedProb;
-    const ev = p * oddsToUse - 1;
-    const b = oddsToUse - 1;
-    const kelly = b > 0 ? Math.max(0, (b * p - (1 - p)) / b) : 0;
-    const kellyFractional = kelly * config.model.kellyFraction;
-    const suggestedStake = Math.min(config.model.bankroll * kellyFractional, config.model.bankroll * config.model.maxStakePct);
-
-    // Validar que el stake solicitado no exceda el bankroll disponible
-    const openBets = repos.openLiveBetsAll();
-    const openStake = openBets.reduce((s, b) => s + (b.stake ?? 0), 0);
-    const remainingBankroll = config.model.bankroll - openStake;
-    if (stake > remainingBankroll) {
-      throw new ApiError(400, `Stake excede el bankroll disponible en vivo (${remainingBankroll.toFixed(2)} u)`);
-    }
-
-    const betId = repos.saveLiveBet({
-      matchId, market, selection, line: Number(line ?? 0), odds: oddsToUse,
-      liveOdds: decimalOdds ?? null, modelProbability: p, impliedProbability: impliedProb,
-      edgePercent: edge, expectedValue: ev, kellyFraction: kellyFractional,
-      stake, confidenceScore: Math.round(p * 100), minute: live.minute ?? 0,
-      homeGoalsAtBet: match.home_goals ?? null, awayGoalsAtBet: match.away_goals ?? null,
-    });
-
-    return {
-      status: 201,
-      body: {
-        betId: Number(betId.lastInsertRowid),
-        matchId, market, selection, line: Number(line ?? 0),
-        odds: oddsToUse, probability: p, impliedProbability: impliedProb,
-        edgePercent: edge, expectedValue: ev, kellyFraction: kellyFractional,
-        stake, confidenceScore: Math.round(p * 100), minute: live.minute ?? 0,
-        liveAnalysis: { minute: live.minute, score: live.score, probabilities: live.probabilities },
-        message: 'Apuesta en vivo registrada',
-      },
-    };
+  ['GET', '/live-bets', ({query})=>{
+    const limit=Math.max(1,Math.min(100,Number.parseInt(query.limit,10)||50)),offset=Math.max(0,Math.min(100000,Number.parseInt(query.offset,10)||0));
+    return {bets:services.getRepos().liveBetHistory(limit,offset,query.matchId||null),limit,offset,mode:'paper'};
   }],
-
-  /** Listar apuestas en vivo abiertas (opcionalmente filtrar por partido). */
-  ['GET', '/live-bets', ({ query }) => {
-    const repos = services.getRepos();
-    if (query.matchId) {
-      return { matchId: query.matchId, bets: repos.liveBetsForMatch(query.matchId) };
-    }
-    return { bets: repos.openLiveBetsAll() };
-  }],
-
-  /** Liquidar una apuesta en vivo manualmente. */
-  ['POST', '/live-bet/:id/settle', async ({ params, body }) => {
-    const repos = services.getRepos();
-    const { outcome, profit } = body || {};
-    if (outcome === undefined || outcome === null) throw new ApiError(400, 'Se requiere outcome (1 o 0)');
-    repos.settleLiveBet(Number(params.id), outcome, profit ?? 0);
-    return { ok: true, betId: Number(params.id), outcome, profit: profit ?? 0 };
+  ['POST','/live-bet/:id/settle',async({params})=>{
+    const repos=services.getRepos(), bet=repos.getLiveBet(Number(params.id));
+    if(!bet)throw new ApiError(404,'Observación no encontrada');
+    if(bet.outcome!==null)throw new ApiError(409,'Observación ya liquidada');
+    const m=await getProvider().getMatch(bet.match_id).catch(()=>null);
+    if(!m||m.id!==bet.match_id||m.status!=='finished'||!repos.upsertMatch(m))throw new ApiError(422,'Resultado final no confirmado');
+    settleFinished(repos,m,null);
+    const result=repos.getLiveBet(bet.id);
+    if(result.outcome===null)throw new ApiError(422,'No hay datos o reglas de mercado suficientes para liquidación automática');
+    return {ok:true,betId:bet.id,outcome:result.outcome,profit:result.profit,mode:'paper'};
   }],
 
   /** Texto del resumen para enviarlo desde WhatsApp Web (tu cuenta) sin APIs de pago. */
