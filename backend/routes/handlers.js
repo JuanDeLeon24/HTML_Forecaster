@@ -191,7 +191,7 @@ const routes = [
     const result=repos.tx(()=>{
       const open=repos.openLiveBetsAll();
       const day=repos.liveBetsBetween(dayStart,dayEnd);
-      if(open.some(x=>x.match_id===b.matchId)||day.some(x=>x.match_id===b.matchId&&x.market===leg.market&&x.selection===leg.selection&&x.line===leg.line))throw new ApiError(409,'Ya existe una observación virtual para este partido');
+      if(open.some(x=>x.match_id===b.matchId)||day.some(x=>x.match_id===b.matchId&&x.market===leg.market&&x.selection===leg.selection&&x.line===leg.line))throw new ApiError(422,'Ya existe una observación virtual para este partido');
       if(open.reduce((sum,x)=>sum+x.stake,0)+stake>5||day.reduce((sum,x)=>sum+x.stake,0)+stake>5)throw new ApiError(422,'Límite de exposición virtual alcanzado');
       const insert=repos.saveLiveBet({matchId:b.matchId,...leg,odds:b.odds,liveOdds:b.odds,modelProbability:p,impliedProbability:implied,edgePercent:p-implied,expectedValue:p*b.odds-1,kellyFraction:0,stake,confidenceScore:0,minute:fresh.live.minute,homeGoalsAtBet:m.home_goals,awayGoalsAtBet:m.away_goals});
       const betId=Number(insert.lastInsertRowid);
@@ -207,7 +207,7 @@ const routes = [
   ['POST','/live-bet/:id/settle',async({params})=>{
     const repos=services.getRepos(), bet=repos.getLiveBet(Number(params.id));
     if(!bet)throw new ApiError(404,'Observación no encontrada');
-    if(bet.outcome!==null)throw new ApiError(409,'Observación ya liquidada');
+    if(bet.outcome!==null)throw new ApiError(422,'Observación ya liquidada');
     const m=await getProvider().getMatch(bet.match_id).catch(()=>null);
     if(!m||m.id!==bet.match_id||m.status!=='finished'||!repos.upsertMatch(m))throw new ApiError(422,'Resultado final no confirmado');
     settleFinished(repos,m,null);
