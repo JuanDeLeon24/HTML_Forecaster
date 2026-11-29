@@ -226,6 +226,8 @@ function analyzeLive(input = {}) {
     const p = getProbability(probabilities, String(o.market), String(o.selection), line);
     if (!Number.isFinite(odds) || odds <= 1 || p === null || p <= 0 || p >= 1) return null;
     const rawImplied = 1 / odds;
+    const quoteObservedAt = finite(o.observedAt);
+    const quoteAge = quoteObservedAt === null ? Infinity : Math.max(0, now - quoteObservedAt);
     const noVigKey = o.market === 'TEAM_OU' ? String(o.market) + '|' + String(o.selection).split('_')[0] + '|' + line + '|' + (String(o.selection).split('_')[1] || 'over') : String(o.market) + '|' + line + '|' + String(o.selection);
     const implied = noVig.get(noVigKey) ?? rawImplied;
     const edge = p - implied;
@@ -235,6 +237,9 @@ function analyzeLive(input = {}) {
     if (input.baselineManual === true) reasons.push('No existe un pronóstico prepartido verificado para este encuentro.');
     if (qualityScore < 65) reasons.push('Calidad de datos inferior a 65/100.');
     if (timestampInvalid) reasons.push('La marca de tiempo de los datos está en el futuro.');
+    if (quoteObservedAt === null) reasons.push('La cuota no tiene marca de tiempo verificable.');
+    else if (quoteObservedAt > now + 5) reasons.push('La marca de tiempo de la cuota está en el futuro.');
+    else if (quoteAge > 120) reasons.push('La cuota tiene más de 120 segundos.');
     if (age > 120) reasons.push('Datos en vivo desactualizados (más de 120 segundos).');
     if (minute >= 85) reasons.push('Ventana de tiempo restante demasiado corta.');
     if (edge < 0.04) reasons.push('Ventaja estimada inferior a 4 puntos porcentuales.');
@@ -248,6 +253,7 @@ function analyzeLive(input = {}) {
   if (input.baselineManual === true) noEntryReasons.push('Sin modelo prepartido verificado: no se habilitan candidatas.');
   if (qualityScore < 65) noEntryReasons.push('Calidad de datos insuficiente.');
   if (timestampInvalid) noEntryReasons.push('La marca de tiempo de los datos está en el futuro.');
+  if (oddsRows.some((o) => { const t = finite(o.observedAt); return t === null || t > now + 5 || now - t > 120; })) noEntryReasons.push('Una o más cuotas no tienen marca de tiempo válida o superan 120 segundos.');
   if (age > 120) noEntryReasons.push('Datos en vivo desactualizados (más de 120 segundos).');
   if (minute >= 85) noEntryReasons.push('Minuto demasiado avanzado para emitir una señal.');
   if (!oddsRows.length) noEntryReasons.push('Añade cuotas actuales verificadas para calcular valor esperado.');
