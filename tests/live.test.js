@@ -168,9 +168,10 @@ test('LIVE API: creates a pre-match baseline from prior games only when a fixtur
   assert.ok(analysis.body.countProjections.corners, 'historical corner baseline feeds live projections');
   assert.ok(analysis.body.probabilities.DC['1X'] >= analysis.body.probabilities['1X2']['1']);
 
+  const paperQuoteTime = Math.floor(Date.now() / 1000);
   const paperEntry = await dispatch('POST', '/live/entries', {}, {
     matchId, stakeUnits: 0.25, market: '1X2', selection: '1', line: 0,
-    input: { matchId, minute: 28, odds: [{ market: '1X2', selection: '1', odds: 100 }] },
+    input: { matchId, minute: 28, odds: [{ market: '1X2', selection: '1', odds: 100, observedAt: paperQuoteTime }] },
   });
   assert.equal(paperEntry.status, 200, paperEntry.body.error);
   assert.equal(paperEntry.body.entry.market, '1X2');
