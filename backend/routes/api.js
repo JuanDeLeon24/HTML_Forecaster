@@ -21,7 +21,8 @@ function rateLimited(ip, kind, limit) {
   const key = `${ip}|${kind}`;
   const now = Date.now();
   // Limpieza periódica para que el mapa no crezca sin límite
-  if (buckets.size > 1000) for (const [k, v] of buckets) if (now - v.start > 60000) buckets.delete(k);
+  if (buckets.size >= 1000) for (const [k, v] of buckets) if (now - v.start > 60000) buckets.delete(k);
+  if (!buckets.has(key) && buckets.size >= 2000) return true;
   const b = buckets.get(key) || { start: now, n: 0 };
   if (now - b.start > 60000) { b.start = now; b.n = 0; }
   b.n++;
@@ -32,6 +33,11 @@ function rateLimited(ip, kind, limit) {
 router.use(express.json({ limit: '1mb' }));
 router.all('*', async (req, res) => {
   const action = req.method !== 'GET';
+  // Browser-origin guard also covers GET routes that perform provider refreshes.
+  const origin=req.get('origin'), host=req.get('host');
+  if(req.get('sec-fetch-site')==='cross-site'||(origin&&origin!==req.protocol+'://'+host))return res.status(403).json({error:'Origen no autorizado'});
+  if(action&&!req.is('application/json'))return res.status(415).json({error:'Se requiere JSON'});
+  res.set('Cache-Control','no-store');
   if (rateLimited(req.ip, action ? 'action' : 'read', action ? 10 : 120)) return res.status(429).json({ error: 'Demasiadas peticiones; espera un minuto.' });
   if (action && TOKEN) {
     const given = (req.get('authorization') || '').replace(/^Bearer\s+/i, '') || req.get('x-api-token') || '';
