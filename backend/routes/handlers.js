@@ -152,7 +152,7 @@ const routes = [
     for (const m of live || []) {
       if (m.status !== 'inprogress') continue;
       if (!repos.upsertMatch(m)) continue;
-      const f = repos.latestForecast(m.id) || services.forecastLiveBaseline(m.id);
+      const f = services.forecastLiveBaseline(m.id);
       matches.push({
         id: m.id, provider: m.provider, tournament: m.tournament?.name ?? null, category: m.tournament?.category ?? null,
         startTime: m.startTime, status: m.status, statusDescription: m.statusDescription ?? null,
@@ -178,7 +178,7 @@ const routes = [
       ]);
       repos.saveStats(params.matchId, stats, { source: provider.name });
       repos.saveIncidents(params.matchId, incidents);
-      const f = repos.latestForecast(params.matchId) || services.forecastLiveBaseline(params.matchId);
+      const f = services.forecastLiveBaseline(params.matchId);
       return {
         match: {
           id: match.id, status: match.status, startTime: match.start_time, minute: fresh?.liveMinute ?? null,
@@ -207,7 +207,7 @@ const routes = [
       const repos = services.getRepos();
       const match = repos.getMatch(input.matchId);
       if (!match) throw new ApiError(404, 'Partido no encontrado');
-      const forecast = repos.latestForecast(input.matchId) || services.forecastLiveBaseline(input.matchId);
+      const forecast = services.forecastLiveBaseline(input.matchId);
       if (forecast?.output?.lambdas) {
         input.baselineLambdas = forecast.output.lambdas;
         input.baselineManual = false;
@@ -236,7 +236,7 @@ const routes = [
     if (clientInput.matchId && clientInput.matchId !== b.matchId) throw new ApiError(400, 'El análisis y el partido seleccionado no coinciden.');
 
     // Solo se acepta la referencia histórica calculada por el servidor; nunca una lambda manual del navegador.
-    const forecast = repos.latestForecast(b.matchId) || services.forecastLiveBaseline(b.matchId);
+    const forecast = services.forecastLiveBaseline(b.matchId);
     if (!forecast?.output?.lambdas) throw new ApiError(422, 'No hay un pronóstico prepartido verificado. Carga antes el histórico de ambos equipos; no se registra una entrada con una lambda manual.');
 
     const provider = getProvider();
