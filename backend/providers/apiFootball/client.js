@@ -108,6 +108,7 @@ class ApiFootballProvider extends BaseProvider {
   async getMatchIncidents(matchId, match = null) {
     const id = String(matchId).split(':').pop();
     const json = await this.get(`/fixtures/events?fixture=${id}`);
+    if (!Array.isArray(json?.response)) throw new Error('Incidencias no disponibles');
     const homeId = match?.home?.id ? String(match.home.id).split(':').pop() : null;
     const out = [];
     for (const e of json?.response ?? []) {
