@@ -171,9 +171,10 @@ const routes = [
     try {
       const fresh = await provider.getMatch(params.matchId);
       if (fresh) { repos.upsertMatch(fresh); match = repos.getMatch(params.matchId); }
-      const [stats, incidents] = await Promise.all([
+      const [stats, incidents, liveOdds] = await Promise.all([
         provider.getMatchStats(params.matchId).catch(() => ({ available: false })),
         provider.getMatchIncidents(params.matchId).catch(() => []),
+        provider.getOdds(params.matchId).catch(() => []),
       ]);
       repos.saveStats(params.matchId, stats, { source: provider.name });
       repos.saveIncidents(params.matchId, incidents);
@@ -187,6 +188,8 @@ const routes = [
         },
         baselineLambdas: f?.output?.lambdas ?? null,
         baselineCounts: { corners: f?.output?.corners?.expected ?? null, cards: f?.output?.cards?.expected ?? null },
+        liveOdds: (liveOdds || []).map((o) => ({ market: o.market, selection: o.selection, line: o.line ?? 0, odds: o.decimalOdds, source: o.source ?? provider.name })),
+        oddsFetchedAt: nowSec(),
         preMatchForecast: f?.output ?? null,
         stats: stats || { available: false },
         incidents: incidents || [],
