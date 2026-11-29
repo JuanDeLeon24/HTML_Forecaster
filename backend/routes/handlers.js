@@ -16,6 +16,8 @@ const { collect1X2, blendLoss } = require('../learning/weights');
 const { detectDrift } = require('../learning/walkForward');
 const { label } = require('../engine/markets');
 const { getModelParams } = require('../learning/params');
+const { getProvider } = require('../providers');
+const { analyzeLive } = require('../live/analyzer');
 
 class ApiError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -135,6 +137,106 @@ const routes = [
   ['GET', '/model', () => {
     const repos = services.getRepos();
     return { params: getModelParams(repos), learned: repos.allParams() };
+  }],
+
+
+  // ---- LIVE INTELLIGENCE: datos de partidos en curso, análisis residual y seguimiento en papel
+  ['GET', '/live/matches', async () => {
+    const provider = getProvider();
+    if (typeof provider.getLiveMatches !== 'function') return { updatedAt: nowSec(), count: 0, matches: [], warning: 'El proveedor no ofrece partidos en vivo.' };
+    let live;
+    try { live = await provider.getLiveMatches(); }
+    catch (err) { throw new ApiError(502, 'No fue posible obtener el marcador en vivo: ' + err.message); }
+    const repos = services.getRepos();
+    const matches = [];
+    for (const m of live || []) {
+      if (m.status !== 'inprogress') continue;
+      if (!repos.upsertMatch(m)) continue;
+      const f = repos.latestForecast(m.id);
+      matches.push({
+        id: m.id, provider: m.provider, tournament: m.tournament?.name ?? null, category: m.tournament?.category ?? null,
+        startTime: m.startTime, status: m.status, statusDescription: m.statusDescription ?? null,
+        minute: m.liveMinute ?? null, minuteEstimated: !!m.minuteEstimated,
+        home: m.home.name, away: m.away.name, homeGoals: m.homeGoals, awayGoals: m.awayGoals,
+        baselineLambdas: f?.output?.lambdas ?? null, hasPreMatchModel: !!f?.output?.lambdas,
+      });
+    }
+    return { updatedAt: nowSec(), count: matches.length, matches };
+  }],
+  ['GET', '/live/matches/:matchId', async ({ params }) => {
+    const provider = getProvider();
+    const repos = services.getRepos();
+    let match = repos.getMatch(params.matchId);
+    if (!match) throw new ApiError(404, 'Partido LIVE no encontrado. Actualiza primero la lista de partidos en vivo.');
+    try {
+      const fresh = await provider.getMatch(params.matchId);
+      if (fresh) { repos.upsertMatch(fresh); match = repos.getMatch(params.matchId); }
+      const [stats, incidents] = await Promise.all([
+        provider.getMatchStats(params.matchId).catch(() => ({ available: false })),
+        provider.getMatchIncidents(params.matchId).catch(() => []),
+      ]);
+      repos.saveStats(params.matchId, stats, { source: provider.name });
+      repos.saveIncidents(params.matchId, incidents);
+      const f = repos.latestForecast(params.matchId);
+      return {
+        match: {
+          id: match.id, status: match.status, startTime: match.start_time, minute: fresh?.liveMinute ?? null,
+          minuteEstimated: !!fresh?.minuteEstimated, statusDescription: fresh?.statusDescription ?? null,
+          home: match.home_name, away: match.away_name, homeGoals: match.home_goals, awayGoals: match.away_goals,
+          tournament: match.tournament_name,
+        },
+        baselineLambdas: f?.output?.lambdas ?? null,
+        preMatchForecast: f?.output ?? null,
+        stats: stats || { available: false },
+        incidents: incidents || [],
+        odds: repos.oddsFor(params.matchId),
+        fetchedAt: nowSec(),
+      };
+    } catch (err) {
+      if (err.status) throw err;
+      throw new ApiError(502, 'No fue posible actualizar estadísticas del partido: ' + err.message);
+    }
+  }],
+  ['POST', '/live/analyze', ({ body }) => {
+    const input = { ...(body || {}) };
+    if (input.matchId) {
+      const repos = services.getRepos();
+      const match = repos.getMatch(input.matchId);
+      if (!match) throw new ApiError(404, 'Partido no encontrado');
+      const forecast = repos.latestForecast(input.matchId);
+      if (!input.baselineLambdas && forecast?.output?.lambdas) input.baselineLambdas = forecast.output.lambdas;
+      if (input.minute === undefined) throw new ApiError(400, 'Indica el minuto actual del encuentro');
+      if (input.homeGoals === undefined) input.homeGoals = match.home_goals;
+      if (input.awayGoals === undefined) input.awayGoals = match.away_goals;
+    }
+    return analyzeLive(input);
+  }],
+  ['GET', '/live/entries', () => ({ entries: services.getRepos().liveEntries(100) })],
+  ['POST', '/live/entries', ({ body }) => {
+    const b = body || {};
+    const repos = services.getRepos();
+    const match = repos.getMatch(b.matchId);
+    if (!match) throw new ApiError(404, 'Partido no encontrado para registrar seguimiento');
+    const stakeUnits = Number(b.stakeUnits);
+    if (!Number.isFinite(stakeUnits) || stakeUnits <= 0 || stakeUnits > 10) throw new ApiError(400, 'La exposición debe estar entre 0 y 10 unidades.');
+    const input = b.input || {};
+    const analysis = analyzeLive(input);
+    const candidate = analysis.entries?.find((e) => e.market === b.market && e.selection === b.selection && Number(e.line) === Number(b.line || 0));
+    if (!candidate || candidate.status !== 'CANDIDATE') throw new ApiError(422, 'Esta selección no cumple los filtros mínimos de calidad y valor; no se registra como candidata.');
+    const result = repos.createLiveEntry({
+      matchId: b.matchId, minute: analysis.minute, homeGoals: analysis.score.home, awayGoals: analysis.score.away,
+      market: candidate.market, selection: candidate.selection, line: candidate.line, odds: candidate.odds,
+      probability: candidate.probability, edge: candidate.edge, expectedValue: candidate.expectedValue,
+      qualityScore: candidate.qualityScore, stakeUnits, snapshot: analysis,
+    });
+    return { entry: result, note: 'Seguimiento registrado en modo papel; no se realizó ninguna apuesta.' };
+  }],
+  ['POST', '/live/entries/:id/settle', ({ params, body }) => {
+    const outcome = body?.result;
+    if (!['won', 'lost', 'void'].includes(outcome)) throw new ApiError(400, 'Resultado debe ser won, lost o void.');
+    const entry = services.getRepos().settleLiveEntry(Number(params.id), outcome);
+    if (!entry) throw new ApiError(404, 'Entrada no encontrada o ya liquidada');
+    return { entry };
   }],
 
   // ---- acciones (tareas en segundo plano)
