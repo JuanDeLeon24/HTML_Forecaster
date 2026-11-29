@@ -5,6 +5,7 @@ const { analyzeLive } = require('../backend/live/analyzer');
 const { mapEvent } = require('../backend/providers/sofascore/mapper');
 const { Database } = require('../backend/database/db');
 const { createRepositories } = require('../backend/database/repositories');
+const { validateMatch } = require('../backend/validators');
 
 function healthyInput(overrides = {}) {
   return {
@@ -98,4 +99,18 @@ test('LIVE paper log: saves an entry and settles its virtual P&L', () => {
   assert.equal(settled.state, 'won');
   assert.ok(Math.abs(settled.profit_units - 0.3) < 1e-9);
   assert.equal(repos.settleLiveEntry(entry.id, 'lost'), null);
+});
+
+
+test('LIVE: validator accepts in-progress scoreboard but rejects invalid values', () => {
+  const match = {
+    id: 'sofascore:event:123', provider: 'sofascore', startTime: Math.floor(Date.now() / 1000),
+    status: 'inprogress', tournament: null,
+    home: { id: 'sofascore:team:1', name: 'Home FC' },
+    away: { id: 'sofascore:team:2', name: 'Away FC' },
+    homeGoals: 2, awayGoals: 1,
+  };
+  assert.deepEqual(validateMatch(match), []);
+  assert.ok(validateMatch({ ...match, homeGoals: -1 }).length > 0);
+  assert.ok(validateMatch({ ...match, status: 'notstarted', homeGoals: 2 }).length > 0);
 });
