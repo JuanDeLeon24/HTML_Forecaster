@@ -66,8 +66,7 @@ async function captureOne({provider,repos,matchId}){
     if(!last||last.id!==matchId||validateMatch(last).length||!sameState(first,last)||nowSec()-began>45)throw new Error('Estado cambió o captura LIVE tardía; vuelve a consultar');
     if(!repos.upsertMatch(last))throw new Error('Partido inválido');
     const stats=toStats(raw), incidents=Array.isArray(events)?events:null;
-    if(stats.available)repos.saveStats(matchId,raw);
-    if(incidents!==null)repos.saveIncidents(matchId,incidents);
+    // Partial live data belongs only to the immutable snapshot, not final-match statistics.
     const match={...repos.getMatch(matchId),liveMinute:last.liveMinute,livePeriod:last.livePeriod,minuteEstimated:last.minuteEstimated};
     const forecast=repos.preKickoffForecast(matchId,match.start_time);
     const capturedAt=nowSec(), live=analyzeLive(match,stats,incidents,forecast?.output,capturedAt);
