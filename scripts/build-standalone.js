@@ -70,7 +70,7 @@ async function main() {
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HTML_FORECASTER</title>
-<!-- HTML_FORECASTER v${version} · archivo único generado ${new Date().toISOString().slice(0, 10)} · ábrelo con doble clic en Chrome/Edge/Firefox -->
+<!-- HTML_FORECASTER v${version} · archivo único generado · ábrelo con doble clic en Chrome/Edge/Firefox -->
 <style>${tailwindCss}</style>
 <style>${appCss}
 #boot { padding: 48px 16px; text-align: center; color: var(--muted); font-size: 14px; }</style>
