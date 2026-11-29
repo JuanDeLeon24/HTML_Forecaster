@@ -243,6 +243,16 @@ function createRepositories(db) {
     const r=db.get('SELECT * FROM live_snapshots WHERE match_id=? ORDER BY captured_at DESC,id DESC LIMIT 1',matchId);
     return r?{...r,payload:JSON.parse(r.payload_json)}:null;
   }
+  function observeLiveFinal(m, at=nowSec()) {
+    if(m.status!=='finished'||!Number.isInteger(m.homeGoals)||!Number.isInteger(m.awayGoals)||m.homeGoals<0||m.awayGoals<0)return false;
+    const prior=db.get('SELECT * FROM live_final_observations WHERE match_id=? ORDER BY id DESC LIMIT 1',m.id);
+    if(prior&&prior.home_goals===m.homeGoals&&prior.away_goals===m.awayGoals&&prior.provider===m.provider)return false;
+    db.run('INSERT INTO live_final_observations(match_id,observed_at,home_goals,away_goals,provider) VALUES(?,?,?,?,?)',m.id,at,m.homeGoals,m.awayGoals,m.provider);
+    return true;
+  }
+  function liveTemporalRows(limit=5000) {
+    return db.all("SELECT s.*,f.home_goals AS final_home,f.away_goals AS final_away,f.observed_at AS final_observed_at,m.tournament_id FROM live_snapshots s JOIN matches m ON m.id=s.match_id JOIN live_final_observations f ON f.id=(SELECT MAX(x.id) FROM live_final_observations x WHERE x.match_id=s.match_id) WHERE m.status='finished' AND s.forecast_id IS NOT NULL AND s.captured_at<f.observed_at AND f.home_goals=m.home_goals AND f.away_goals=m.away_goals ORDER BY s.captured_at DESC,s.id DESC LIMIT ?",limit).map(r=>({...r,payload:JSON.parse(r.payload_json)}));
+  }
   function liveEvaluationRows(limit=5000) {
     return db.all("SELECT s.*,m.home_goals AS final_home,m.away_goals AS final_away,m.start_time,m.tournament_name FROM live_snapshots s JOIN matches m ON m.id=s.match_id WHERE m.status='finished' AND m.home_goals IS NOT NULL AND m.away_goals IS NOT NULL AND s.forecast_id IS NOT NULL ORDER BY s.captured_at DESC,s.id DESC LIMIT ?",limit).map(r=>({...r,payload:JSON.parse(r.payload_json)}));
   }
@@ -513,7 +523,7 @@ function createRepositories(db) {
     picksForForecasts, settledLambdas, settledForecastOutputs, saveModelPredictions, saveValueBets, openValueBets, settleValueBet, applyDailyExposure,
     valueBetsBetween, settledValueBets, modelPredictionsFor, saveEloSnapshot, recordTraining, recordCalibration, recordBacktest, trainingHistory,
     latestCalibration, tournamentsList, teamsSearch, getParam, setParam, allParams, startRun, finishRun, lastRuns, counts,
-    saveLiveBet, openLiveBets, openLiveBetsAll, settleLiveBet, liveBetsBetween, liveBetsForMatch, preKickoffForecast, saveLiveSnapshot, liveSnapshot, saveLiveQuote, getLiveBet, liveBetHistory, latestLiveSnapshot, liveEvaluationRows, observedOpenLiveBets, isObservedLiveBet,
+    saveLiveBet, openLiveBets, openLiveBetsAll, settleLiveBet, liveBetsBetween, liveBetsForMatch, preKickoffForecast, saveLiveSnapshot, liveSnapshot, saveLiveQuote, getLiveBet, liveBetHistory, latestLiveSnapshot, liveEvaluationRows, liveTemporalRows, observeLiveFinal, observedOpenLiveBets, isObservedLiveBet,
   };
 }
 
