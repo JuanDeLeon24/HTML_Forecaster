@@ -201,13 +201,14 @@ test('LIVE: a manual goal baseline can inform a forecast but cannot create a bet
 
 
 test('LIVE: complete 1X2 and over-under prices are normalized without bookmaker margin', () => {
+  const quoteTime = Math.floor(Date.now() / 1000);
   const r = analyzeLive(healthyInput({
     odds: [
-      { market: '1X2', selection: '1', odds: 2.0 },
-      { market: '1X2', selection: 'X', odds: 4.0 },
-      { market: '1X2', selection: '2', odds: 4.0 },
-      { market: 'OU', selection: 'over', line: 2.5, odds: 1.8 },
-      { market: 'OU', selection: 'under', line: 2.5, odds: 2.1 },
+      { market: '1X2', selection: '1', odds: 2.0, observedAt: quoteTime },
+      { market: '1X2', selection: 'X', odds: 4.0, observedAt: quoteTime },
+      { market: '1X2', selection: '2', odds: 4.0, observedAt: quoteTime },
+      { market: 'OU', selection: 'over', line: 2.5, odds: 1.8, observedAt: quoteTime },
+      { market: 'OU', selection: 'under', line: 2.5, odds: 2.1, observedAt: quoteTime },
     ],
   }));
   const oneXTwo = r.entries.filter((x) => x.market === '1X2');
@@ -220,14 +221,25 @@ test('LIVE: complete 1X2 and over-under prices are normalized without bookmaker 
 
 
 test('LIVE: team-goal odds resolve to numeric over/under probabilities and can be de-vigged', () => {
+  const quoteTime = Math.floor(Date.now() / 1000);
   const r = analyzeLive(healthyInput({
     odds: [
-      { market: 'TEAM_OU', selection: 'home', line: 1.5, odds: 2.0 },
-      { market: 'TEAM_OU', selection: 'home_under', line: 1.5, odds: 1.8 },
+      { market: 'TEAM_OU', selection: 'home', line: 1.5, odds: 2.0, observedAt: quoteTime },
+      { market: 'TEAM_OU', selection: 'home_under', line: 1.5, odds: 1.8, observedAt: quoteTime },
     ],
   }));
   const entries = r.entries.filter((x) => x.market === 'TEAM_OU');
   assert.equal(entries.length, 2);
   assert.ok(entries.every((x) => Number.isFinite(x.probability)));
   assert.ok(Math.abs(entries.reduce((s, x) => s + x.impliedProbability, 0) - 1) < 1e-9);
+});
+
+
+test('LIVE: missing or stale quote timestamps block entry candidates', () => {
+  const now = Math.floor(Date.now() / 1000);
+  const missingTimestamp = analyzeLive(healthyInput({ odds: [{ market: '1X2', selection: '1', odds: 20 }] }));
+  assert.ok(missingTimestamp.entries.every((e) => e.status === 'NO_ENTRY'));
+  const staleTimestamp = analyzeLive(healthyInput({ odds: [{ market: '1X2', selection: '1', odds: 20, observedAt: now - 300 }] }));
+  assert.ok(staleTimestamp.entries.every((e) => e.status === 'NO_ENTRY'));
+  assert.ok(staleTimestamp.noEntryReasons.some((x) => /cuotas.*120 segundos/i.test(x)));
 });
