@@ -100,7 +100,7 @@ function createRepositories(db) {
     // One acquisition batch replaces each market group; no combining stale outcomes.
     const groups=new Map();
     for(const o of odds){
-      if(validateOdds(o).length||o.phase)continue;
+      if(validateOdds(o).length||o.phase||!({'1X2':['1','X','2'],DC:['1X','X2','12'],OU:['over','under'],BTTS:['yes','no']}[o.market]||[]).includes(o.selection))continue;
       const k=o.market+'|'+(o.line??0);
       if(!groups.has(k))groups.set(k,[]);groups.get(k).push(o);
     }
@@ -391,7 +391,7 @@ function createRepositories(db) {
   }
 
   function settledValueBets() {
-    return db.all(`SELECT v.*, m.start_time FROM value_bets v JOIN matches m ON m.id=v.match_id WHERE v.outcome IS NOT NULL ORDER BY m.start_time`);
+    return db.all(`SELECT v.*, m.start_time FROM value_bets v JOIN matches m ON m.id=v.match_id WHERE v.outcome IS NOT NULL AND v.created_at<m.start_time ORDER BY m.start_time`);
   }
 
   // ---------------------------------------------------------------- apuestas en vivo
