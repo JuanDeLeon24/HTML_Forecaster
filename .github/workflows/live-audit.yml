@@ -1,0 +1,49 @@
+name: LIVE audit regression
+on:
+  pull_request:
+  push:
+    branches: [fix/live-audit-v061, unificacion-v0.6]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:standalone
+      - run: node --check frontend/assets/live.js
+      - name: Dependency audit (report only)
+        run: npm audit --audit-level=high --omit=dev
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HTML_Forecaster-validated
+          path: dist/HTML_Forecaster.html
+          if-no-files-found: error
+
+  publish-standalone:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/unificacion-v0.6'
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: HTML_Forecaster-validated
+          path: dist
+      - name: Publish validated generated HTML
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dist/HTML_Forecaster.html
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "build: synchronize validated standalone HTML"
+          git push origin HEAD:refs/heads/unificacion-v0.6

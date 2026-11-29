@@ -50,9 +50,9 @@ async function runDailyCollection(date, { provider, repos, onProgress = () => {}
         } else {
           finished = await collectTeamHistory(teamId, { provider, repos, depth: options.historyDepth });
         }
-        if (statsLeft > 0) {
+        if (statsLeft > 0 && canSpend()) {
           const perTeam = Math.min(options.statsDepth ?? config.collection.statsDepth, statsLeft);
-          const fetched = await collectStats(finished.slice(0, perTeam), { provider, repos });
+          const fetched = await collectStats(finished.slice(0, perTeam), { provider, repos, canSpend });
           statsLeft -= fetched;
           summary.statsFetched += fetched;
         }
@@ -71,7 +71,7 @@ async function runDailyCollection(date, { provider, repos, onProgress = () => {}
         if (knownH2H.length >= 3 || !canSpend()) {
           summary.h2h += knownH2H.length;
         } else {
-          summary.h2h += await collectH2H(m, { provider, repos });
+          summary.h2h += await collectH2H(m, { provider, repos, canSpend });
         }
         const key = `${m.tournament?.id}|${m.seasonId}`;
         if (m.tournament?.id && m.seasonId && !seenStandings.has(key) && canSpend()) {

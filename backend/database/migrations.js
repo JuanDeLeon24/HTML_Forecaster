@@ -21,6 +21,29 @@ const COLUMNS = [
 ];
 
 const TABLES = [
+  `CREATE TABLE IF NOT EXISTS live_final_observations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, match_id TEXT NOT NULL REFERENCES matches(id),
+    observed_at INTEGER NOT NULL, home_goals INTEGER NOT NULL CHECK(home_goals>=0),
+    away_goals INTEGER NOT NULL CHECK(away_goals>=0), provider TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_live_final_match ON live_final_observations(match_id,observed_at)`,
+  `CREATE TABLE IF NOT EXISTS historical_odds (
+     match_id TEXT NOT NULL REFERENCES matches(id), market TEXT NOT NULL, selection TEXT NOT NULL,
+     line REAL NOT NULL, source TEXT NOT NULL, phase TEXT NOT NULL CHECK(phase IN ('historical_opening','historical_closing')),
+     decimal_odds REAL NOT NULL CHECK(decimal_odds>1 AND decimal_odds<=1000), imported_at INTEGER NOT NULL,
+     PRIMARY KEY(match_id,market,selection,line,source,phase)
+  )`,
+  `CREATE TABLE IF NOT EXISTS live_snapshots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, match_id TEXT NOT NULL REFERENCES matches(id),
+    captured_at INTEGER NOT NULL, forecast_id INTEGER, payload_json TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_live_snapshots_match ON live_snapshots(match_id,captured_at)`,
+  `CREATE TABLE IF NOT EXISTS live_quote_observations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, snapshot_id INTEGER NOT NULL REFERENCES live_snapshots(id),
+    bet_id INTEGER REFERENCES live_bets(id), observed_at INTEGER NOT NULL, source TEXT NOT NULL,
+    market TEXT NOT NULL, selection TEXT NOT NULL, line REAL NOT NULL, odds REAL NOT NULL CHECK(odds>1 AND odds<=1000),
+    provenance TEXT NOT NULL
+  )`,
   `
   CREATE TABLE IF NOT EXISTS live_bets (
     id                    INTEGER PRIMARY KEY AUTOINCREMENT,

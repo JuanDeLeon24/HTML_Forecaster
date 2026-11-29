@@ -164,9 +164,9 @@ test('vivo: probabilidades con el tiempo restante (Poisson) y casos límite', ()
   const start = 1_000_000;
   const out = { status: 'ok', lambdas: { home: 1.5, away: 1.0 }, corners: { available: false }, cards: { available: false } };
   const lead = analyzeLive({ start_time: start, home_goals: 2, away_goals: 0 }, null, [], out, start + 105 * 60);
-  assert.equal(lead.minute, 90);
-  close(lead.probabilities['1X2'][1], 1, 1e-9);
-  const early = analyzeLive({ start_time: start, home_goals: 0, away_goals: 0 }, null, [], out, start + 10 * 60);
+  assert.equal(lead.minute, null, 'hora programada no es reloj LIVE');
+  assert.equal(lead.probabilities, null, 'sin reloj no se inventa resultado');
+  const early = analyzeLive({ start_time: start, status: 'inprogress', liveMinute: 10, livePeriod: '1H', minuteEstimated: false, home_goals: 0, away_goals: 0 }, null, [], out, start + 10 * 60);
   const p = early.probabilities['1X2'];
   close(p[1] + p.X + p[2], 1, 1e-9);
   assert.ok(p[1] > p[2]);

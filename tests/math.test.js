@@ -110,7 +110,7 @@ test('mapper Sofascore', () => {
   assert.equal(e.homeGoals, 1, 'usa marcador a 90 minutos');
   assert.equal(e.tournament.id, 'sofascore:ut:17');
   const s = mapStatistics({ statistics: [{ period: 'ALL', groups: [{ statisticsItems: [{ key: 'cornerKicks', homeValue: 7, awayValue: 3 }, { key: 'yellowCards', homeValue: 2, awayValue: 1 }] }] }] });
-  assert.equal(s.available, true); assert.equal(s.homeCorners, 7); assert.equal(s.awayRed, 0);
+  assert.equal(s.available, true); assert.equal(s.homeCorners, 7); assert.equal(s.awayRed, undefined, 'campo ausente no equivale a cero');
   assert.equal(mapStatistics({}).available, false);
   assert.equal(fractionalToDecimal('6/5'), 2.2);
   const o = mapOdds({ markets: [{ marketName: 'Full time', choices: [{ name: '1', fractionalValue: '1/1' }] }, { marketName: 'Match goals', choiceGroup: '2.5', choices: [{ name: 'Over', fractionalValue: '4/5' }] }] });

@@ -66,7 +66,7 @@ const config = {
     email: process.env.WPLAY_EMAIL || null,
     password: process.env.WPLAY_PASSWORD || null,
     // Partidos en vivo que quieres seguir (IDs de evento de Wplay)
-    liveEventIds: list(process.env.WPLAY_LIVE_EVENT_IDS || '34122057').map(String),
+    liveEventIds: list(process.env.WPLAY_LIVE_EVENT_IDS || '').map(String),
     minIntervalMs: int(process.env.WPLAY_INTERVAL_MS, 30000),
   },
   whatsapp: {

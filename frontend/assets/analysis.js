@@ -143,9 +143,9 @@ function heatmap(mx) {
 
 function valueTable(v) {
   if (!v || !v.length) return '<div class="muted text-sm">No hay cuotas registradas para este partido.</div>';
-  return `<div class="scroll-x"><table class="t"><thead><tr><th>Selección</th><th>Prob.</th><th>CI95</th><th>Cuota</th><th>Edge</th><th>EV</th><th>CLV</th><th>Stake</th></tr></thead><tbody>${v.slice(0, 12).map((x) => {
+  return `<div class="scroll-x"><table class="t"><thead><tr><th>Selección</th><th>Prob.</th><th>Dispersión</th><th>Cuota</th><th>Edge</th><th>EV</th><th>CLV</th><th>Stake</th></tr></thead><tbody>${v.slice(0, 12).map((x) => {
     const ci = x.ci95;
-    const ciText = ci && ci.ci95 && ci.ci95[0] !== null
+    const ciText = ci?.kind === 'model_dispersion_not_ci' && ci.ci95 && ci.ci95[0] !== null
       ? `${Math.round(ci.ci95[0] * 100)}%–${Math.round(ci.ci95[1] * 100)}%`
       : '—';
     const ciLevel = x.ci95Level || '—';
@@ -161,7 +161,7 @@ function valueTable(v) {
     <td class="num ${clvClass}">${clv}</td>
     <td class="num">${x.accepted ? HF.n(x.stake) : '—'}</td></tr>`;
   }).join('')}</tbody></table></div>
-    <p class="text-xs muted mt-2">Edge = prob. modelo − prob. implícita sin margen. EV = prob × cuota − 1. CI95 = intervalo de confianza al 95% entre submodelos (ancho menor = más certeza). CLV = diferencia probabilidad implícita cierre − apertura. Stake = Kelly fraccional sobre la banca configurada, con tope. Solo se recomiendan las que superan todos los filtros.</p>`;
+    <p class="text-xs muted mt-2">Edge = prob. modelo − prob. implícita sin margen. EV = prob × cuota − 1. Dispersión = media ± una desviación típica entre submodelos, no un intervalo de confianza. CLV no se informa sin cierre verificable. Stake = Kelly fraccional sobre la banca configurada, con tope. Solo se recomiendan las que superan todos los filtros.</p>`;
 }
 
 function combosList(c) {
