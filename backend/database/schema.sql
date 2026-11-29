@@ -285,3 +285,17 @@ CREATE TABLE IF NOT EXISTS live_entries (
   snapshot_json   TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_live_entries_created ON live_entries(created_at DESC);
+
+
+-- Modelo de referencia para análisis LIVE calculado solo con información previa al kickoff.
+-- Separado de forecasts/predictions para no contaminar métricas ni el aprendizaje prepartido.
+CREATE TABLE IF NOT EXISTS live_baselines (
+  match_id      TEXT PRIMARY KEY REFERENCES matches(id),
+  created_at    INTEGER NOT NULL,
+  kickoff_time  INTEGER NOT NULL,
+  model_version TEXT NOT NULL,
+  params_json   TEXT NOT NULL,
+  inputs_json   TEXT NOT NULL,
+  output_json   TEXT NOT NULL,
+  quality_json  TEXT NOT NULL
+);
