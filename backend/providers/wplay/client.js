@@ -75,7 +75,6 @@ class WplayProvider extends BaseProvider {
     this.password = password;
     this.liveEventIds = liveEventIds;
     this.http = http ?? new WplayHttpClient();
-    this.requestCount = 0;
     this._loginPromise = null;
   }
 
