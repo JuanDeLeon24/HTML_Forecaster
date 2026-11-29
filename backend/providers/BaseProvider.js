@@ -24,6 +24,7 @@
 class BaseProvider {
   get name() { throw new Error('not implemented'); }
   /** @returns {Promise<object[]>} partidos de la fecha (YYYY-MM-DD, puede incluir días vecinos) */
+  async getLiveMatches() { return []; }
   async getScheduledMatches(_date) { throw new Error('not implemented'); }
   /** @returns {Promise<object[]>} últimos partidos (terminados o no) del equipo, recientes primero */
   async getTeamRecentMatches(_teamId, _limit) { throw new Error('not implemented'); }
