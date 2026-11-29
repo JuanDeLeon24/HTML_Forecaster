@@ -89,7 +89,7 @@ HF.pages.live = function(root) {
     }
     if (Array.isArray(d.liveOdds)) {
       var oddsMap = { '1X2|1|0':'odd-1', '1X2|X|0':'odd-X', '1X2|2|0':'odd-2', 'OU|over|2.5':'odd-over', 'OU|under|2.5':'odd-under', 'BTTS|yes|0':'odd-btts', 'BTTS|no|0':'odd-btts-no', 'NEXT_GOAL|1|0':'odd-next-1', 'NEXT_GOAL|2|0':'odd-next-2', 'NEXT_GOAL|X|0':'odd-next-X', 'DC|1X|0':'odd-1X', 'DC|X2|0':'odd-X2', 'DC|12|0':'odd-12', 'TEAM_OU|home|0.5':'odd-team-home', 'TEAM_OU|away|0.5':'odd-team-away', 'CORNERS|over|8.5':'odd-corners', 'CORNERS|under|8.5':'odd-corners-under', 'CARDS|over|3.5':'odd-cards', 'CARDS|under|3.5':'odd-cards-under' };
-      d.liveOdds.forEach(function(o) { var id = oddsMap[o.market + '|' + o.selection + '|' + Number(o.line || 0)]; if (id && o.odds > 1 && !$(id).dataset.manual) $(id).value = o.odds; });
+      d.liveOdds.forEach(function(o) { var id = oddsMap[o.market + '|' + o.selection + '|' + Number(o.line || 0)]; if (id && o.odds > 1 && !$(id).dataset.manual) { $(id).value = o.odds; $(id).dataset.oddsAt = String(d.oddsFetchedAt || d.fetchedAt); } });
     }
     $('live-freshness').textContent = 'Datos recibidos ' + HF.dateTime(d.fetchedAt) + (m.minuteEstimated ? ' · minuto aproximado' : ' · minuto del proveedor') + (d.liveOdds && d.liveOdds.length ? ' · ' + d.liveOdds.length + ' cuotas del proveedor: verifica que sean de mercado en vivo' : ' · sin cuotas del proveedor; introduce precios en vivo verificados');
   }
@@ -127,7 +127,7 @@ HF.pages.live = function(root) {
   }
   function oddsInput() {
     var list = [['1X2','1',0,'odd-1'],['1X2','X',0,'odd-X'],['1X2','2',0,'odd-2'],['OU','over',2.5,'odd-over'],['OU','under',2.5,'odd-under'],['BTTS','yes',0,'odd-btts'],['BTTS','no',0,'odd-btts-no'],['NEXT_GOAL','1',0,'odd-next-1'],['NEXT_GOAL','2',0,'odd-next-2'],['NEXT_GOAL','X',0,'odd-next-X'],['DC','1X',0,'odd-1X'],['DC','X2',0,'odd-X2'],['DC','12',0,'odd-12'],['TEAM_OU','home',0.5,'odd-team-home'],['TEAM_OU','away',0.5,'odd-team-away'],['TEAM_OU','home_under',0.5,'odd-team-home-under'],['TEAM_OU','away_under',0.5,'odd-team-away-under'],['TEAM_OU','home',1.5,'odd-team-home-15'],['TEAM_OU','away',1.5,'odd-team-away-15'],['TEAM_OU','home_under',1.5,'odd-team-home-under-15'],['TEAM_OU','away_under',1.5,'odd-team-away-under-15'],['CORNERS','over',8.5,'odd-corners'],['CORNERS','under',8.5,'odd-corners-under'],['CARDS','over',3.5,'odd-cards'],['CARDS','under',3.5,'odd-cards-under']];
-    return list.map(function(x) { return { market:x[0], selection:x[1], line:x[2], odds:Number($(x[3]).value) }; }).filter(function(o) { return Number.isFinite(o.odds) && o.odds > 1; });
+    return list.map(function(x) { return { market:x[0], selection:x[1], line:x[2], odds:Number($(x[3]).value), observedAt:Number($(x[3]).dataset.oddsAt) || null }; }).filter(function(o) { return Number.isFinite(o.odds) && o.odds > 1; });
   }
   function buildInput() {
     if (!state.detail) throw new Error('Selecciona un partido y carga sus estadísticas.');
@@ -192,7 +192,7 @@ HF.pages.live = function(root) {
     } catch(e) { $('live-entries').innerHTML = '<div class="empty">Error al leer el registro: ' + esc(e.message) + '</div>'; }
   }
   ['live-minute','live-home-goals','live-away-goals','live-lambda-home','live-lambda-away'].forEach(function(id) {
-    $(id).addEventListener('input',function() { $(id).dataset.manual = 'true'; if(id.indexOf('lambda') >= 0) $(id).dataset.auto = 'false'; });
+    $(id).addEventListener('input',function() { $(id).dataset.manual = 'true'; if(id.indexOf('lambda') >= 0) $(id).dataset.auto = 'false'; if(id.indexOf('odd-') === 0) $(id).dataset.oddsAt = String(Math.floor(Date.now() / 1000)); });
   });
   $('live-analyze').onclick = runAnalysis;
   $('live-refresh').onclick = loadMatches;
