@@ -149,7 +149,7 @@ function forecastMatch(match, { repos, ratings, params, health = {} }) {
   const home = buildTeamProfile(match.home_team_id, repos.teamHistory(match.home_team_id, ref, 50), 'home', baseline, ref, params, xgBase);
   const away = buildTeamProfile(match.away_team_id, repos.teamHistory(match.away_team_id, ref, 50), 'away', baseline, ref, params, xgBase);
   const h2h = summarizeH2H(repos.h2hHistory(match.home_team_id, match.away_team_id, ref, 20), match.home_team_id, match.away_team_id);
-  const oddsRows = repos.oddsFor(match.id);
+  const oddsRows = repos.oddsFor(match.id).filter(o=>Number.isFinite(o.fetched_at)&&o.fetched_at<ref);
   const quality = assessQuality({ home, away, h2h, baseline, refTime: ref, oddsCount: oddsRows.length }, params);
   const sh = match.season_id ? repos.standingFor(match.tournament_id, match.season_id, match.home_team_id) : null;
   const sa = match.season_id ? repos.standingFor(match.tournament_id, match.season_id, match.away_team_id) : null;
@@ -407,13 +407,14 @@ function runForecasts(fromSec, toSec, { repos, now = Math.floor(Date.now() / 100
   const summary = { total: matches.length, forecasted: 0, insufficient: 0, invalid: 0, skippedStarted: 0, errors: 0 };
   const snap = new Set();
   for (const m of matches) {
-    if (!includeStarted && (m.status !== 'notstarted' || m.start_time <= now)) { summary.skippedStarted += 1; continue; }
+    if (m.status !== 'notstarted' || m.start_time <= now) { summary.skippedStarted += 1; continue; }
     try {
-      const r = forecastMatch(m, { repos, ratings, params, health });
+      const matchParams=getModelParams(repos,m.tournament_id);
+      const r = forecastMatch(m, { repos, ratings, params:matchParams, health });
       if (r.status === 'invalid') { summary.invalid += 1; continue; }
       repos.saveForecast({
         matchId: m.id, modelVersion: config.model.version,
-        params: { ensemble: r.output.models?.ensembleWeights ?? params.ensemble, rho: params.dixonColesRho, weightedFactors: params.weightedFactors, learned: params.learned, calibration: Object.keys(params.calibration || {}) },
+        params: { ensemble: r.output.models?.ensembleWeights ?? matchParams.ensemble, rho: matchParams.dixonColesRho, weightedFactors: matchParams.weightedFactors, learned: matchParams.learned, calibration: Object.keys(matchParams.calibration || {}) },
         inputs: r.inputs, output: r.output, quality: r.quality, modelPredictions: r.modelPredictions, valueBets: r.valueBets,
       }, r.predictions);
       for (const t of [m.home_team_id, m.away_team_id]) {
@@ -445,19 +446,19 @@ function ci95(probs) {
   const n = ps.length;
   if (n === 0) return { mean: null, stdDev: null, ci95: [null, null], ci95Width: null, bootstrapError: null, n: 0 };
   const mean = ps.reduce((a, b) => a + b, 0) / n;
-  if (n === 1) return { mean, stdDev: 0, ci95: [mean, mean], ci95Width: 0, bootstrapError: 0, n: 1 };
+  if (n === 1) return { mean, stdDev: null, ci95: [null,null], ci95Width: null, bootstrapError: null, n: 1, kind:'model_dispersion_not_ci' };
   const variance = ps.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1);
   const stdDev = Math.sqrt(variance);
   const se = stdDev / Math.sqrt(n);
   // Valor t para 95% CI con n-1 grados de libertad (aproximación)
-  const t95 = n <= 30 ? 2.262 : 1.96; // t(0.025, df=9) ≈ 2.262; normal ≈ 1.96
-  const margin = t95 * se;
+  const t95 = 1; // descriptive ± one sample SD; not a confidence interval // t(0.025, df=9) ≈ 2.262; normal ≈ 1.96
+  const margin = t95 * stdDev;
   return {
     mean: round(mean, 6),
     stdDev: round(stdDev, 6),
     ci95: [round(Math.max(0, mean - margin), 6), round(Math.min(1, mean + margin), 6)],
-    ci95Width: round(margin * 2, 6),
-    bootstrapError: round(se, 6),
+    ci95Width: round(Math.min(1,mean+margin)-Math.max(0,mean-margin), 6),
+    bootstrapError: null, kind:'model_dispersion_not_ci',
     n,
   };
 }
@@ -465,9 +466,9 @@ function ci95(probs) {
 /** Nivel de confianza basado en el ancho del CI95. */
 function ci95Level(width) {
   if (width === null || width === undefined) return 'unknown';
-  if (width <= 0.08) return 'high';      // ±4% o menos
-  if (width <= 0.16) return 'medium';    // ±8% o menos
-  return 'low';                          // más de ±8%
+  if (width <= 0.08) return 'low_dispersion';      // ±4% o menos
+  if (width <= 0.16) return 'medium_dispersion';    // ±8% o menos
+  return 'high_dispersion';              // descriptive spread, not calibrated confidence
 }
 
 module.exports = { forecastMatch, runForecasts, rescaleMatrix, flattenPredictions, computeCore, marketHealth, ci95, ci95Level };
