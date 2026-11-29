@@ -21,6 +21,17 @@ const COLUMNS = [
 ];
 
 const TABLES = [
+  `CREATE TABLE IF NOT EXISTS live_snapshots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, match_id TEXT NOT NULL REFERENCES matches(id),
+    captured_at INTEGER NOT NULL, forecast_id INTEGER, payload_json TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_live_snapshots_match ON live_snapshots(match_id,captured_at)`,
+  `CREATE TABLE IF NOT EXISTS live_quote_observations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, snapshot_id INTEGER NOT NULL REFERENCES live_snapshots(id),
+    bet_id INTEGER REFERENCES live_bets(id), observed_at INTEGER NOT NULL, source TEXT NOT NULL,
+    market TEXT NOT NULL, selection TEXT NOT NULL, line REAL NOT NULL, odds REAL NOT NULL CHECK(odds>1 AND odds<=1000),
+    provenance TEXT NOT NULL
+  )`,
   `
   CREATE TABLE IF NOT EXISTS live_bets (
     id                    INTEGER PRIMARY KEY AUTOINCREMENT,
