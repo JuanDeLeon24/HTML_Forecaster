@@ -6,6 +6,11 @@ const { mapEvent } = require('../backend/providers/sofascore/mapper');
 const { Database } = require('../backend/database/db');
 const { createRepositories } = require('../backend/database/repositories');
 const { validateMatch } = require('../backend/validators');
+const services = require('../backend/services');
+const { setProvider } = require('../backend/providers');
+const { dispatch } = require('../backend/routes/handlers');
+const { FakeProvider } = require('./helpers/fakeProvider');
+const { shiftDate, today } = require('../backend/lib/dates');
 
 function healthyInput(overrides = {}) {
   return {
@@ -113,4 +118,75 @@ test('LIVE: validator accepts in-progress scoreboard but rejects invalid values'
   assert.deepEqual(validateMatch(match), []);
   assert.ok(validateMatch({ ...match, homeGoals: -1 }).length > 0);
   assert.ok(validateMatch({ ...match, status: 'notstarted', homeGoals: 2 }).length > 0);
+});
+
+
+test('LIVE API: creates a pre-match baseline from prior games only when a fixture is already in play', async () => {
+  const date = shiftDate(today(), 1);
+  const provider = new FakeProvider({ scheduledDate: date, seed: 81 });
+  const repos = createRepositories(new Database(':memory:'));
+  services.setRepos(repos);
+  setProvider(provider);
+  await services.collect(date, () => {}, { tournaments: [], maxMatches: 0 });
+
+  const scheduled = provider.matches.find((m) => m.status === 'notstarted');
+  assert.ok(scheduled, 'fake provider prepared a scheduled fixture');
+  const live = { ...scheduled, status: 'inprogress', homeGoals: 0, awayGoals: 0, liveMinute: 28, minuteEstimated: false };
+  provider.getLiveMatches = async () => [live];
+  provider.getMatch = async () => live;
+  provider.getMatchStats = async () => ({
+    available: true, homeCorners: 4, awayCorners: 2, homeYellow: 1, awayYellow: 1, homeRed: 0, awayRed: 0,
+    homeShots: 8, awayShots: 5, homeSot: 3, awaySot: 2, homePossession: 55, awayPossession: 45,
+    homeFouls: 5, awayFouls: 6, homeXg: 0.75, awayXg: 0.42,
+  });
+  provider.getMatchIncidents = async () => [];
+  provider.getOdds = async () => [];
+
+  const list = await dispatch('GET', '/live/matches');
+  assert.equal(list.status, 200);
+  assert.equal(list.body.count, 1);
+  assert.equal(list.body.matches[0].hasPreMatchModel, true);
+
+  const matchId = list.body.matches[0].id;
+  const detail = await dispatch('GET', '/live/matches/' + encodeURIComponent(matchId));
+  assert.equal(detail.status, 200);
+  assert.ok(detail.body.baselineLambdas.home > 0);
+  assert.ok(detail.body.baselineLambdas.away > 0);
+  assert.equal(detail.body.match.homeGoals, 0);
+  assert.equal(detail.body.stats.homeXg, 0.75);
+
+  const analysis = await dispatch('POST', '/live/analyze', {}, {
+    matchId, minute: 28, homeGoals: 0, awayGoals: 0, observedAt: detail.body.fetchedAt,
+    stats: detail.body.stats, incidents: detail.body.incidents,
+    baselineLambdas: { home: 99, away: 99 },
+    baselineCounts: { corners: 99, cards: 99 },
+    odds: [],
+  });
+  assert.equal(analysis.status, 200);
+  assert.equal(analysis.body.status, 'ok');
+  assert.notEqual(analysis.body.baselineLambdas.home, 99, 'server replaces client-supplied lambdas with verified historical baseline');
+  assert.ok(analysis.body.countProjections.corners, 'historical corner baseline feeds live projections');
+  assert.ok(analysis.body.probabilities.DC['1X'] >= analysis.body.probabilities['1X2']['1']);
+});
+
+test('LIVE: team goals, double chance, corners and card distributions are internally consistent', () => {
+  const r = analyzeLive(healthyInput({
+    baselineCounts: { corners: 10.2, cards: 4.3 },
+  }));
+  assert.equal(r.status, 'ok');
+  assert.ok(Math.abs(r.probabilities.DC['1X'] - (r.probabilities['1X2']['1'] + r.probabilities['1X2'].X)) < 1e-9);
+  assert.ok(Math.abs(r.probabilities.TEAM_OU.home['0.5'].over + r.probabilities.TEAM_OU.home['0.5'].under - 1) < 1e-9);
+  assert.ok(r.probabilities.CORNERS['8.5'].over > 0 && r.probabilities.CORNERS['8.5'].over < 1);
+  assert.ok(r.probabilities.CARDS['3.5'].over > 0 && r.probabilities.CARDS['3.5'].over < 1);
+  assert.ok(r.countProjections.corners.projectedFinal >= r.countProjections.corners.observed);
+  assert.ok(r.countProjections.cards.projectedFinal >= r.countProjections.cards.observed);
+});
+
+test('LIVE: a manual goal baseline can inform a forecast but cannot create a bet candidate', () => {
+  const r = analyzeLive(healthyInput({
+    baselineManual: true,
+    odds: [{ market: '1X2', selection: '1', odds: 10 }],
+  }));
+  assert.ok(r.entries.every((e) => e.status === 'NO_ENTRY'));
+  assert.ok(r.noEntryReasons.some((x) => /Sin modelo prepartido/i.test(x)));
 });
