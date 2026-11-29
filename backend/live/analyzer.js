@@ -37,6 +37,10 @@ function getProbability(probabilities, market, selection, line = 0) {
   if (market === 'OU') return probabilities.OU?.[String(line)]?.[selection] ?? null;
   if (market === 'BTTS') return probabilities.BTTS?.[selection] ?? null;
   if (market === 'NEXT_GOAL') return probabilities.NEXT_GOAL?.[selection] ?? null;
+  if (market === 'DC') return probabilities.DC?.[selection] ?? null;
+  if (market === 'TEAM_OU') return probabilities.TEAM_OU?.[selection]?.[String(line)] ?? null;
+  if (market === 'CORNERS') return probabilities.CORNERS?.[String(line)]?.[selection] ?? null;
+  if (market === 'CARDS') return probabilities.CARDS?.[String(line)]?.[selection] ?? null;
   return null;
 }
 
@@ -125,12 +129,48 @@ function analyzeLive(input = {}) {
       '2': lambdaHome + lambdaAway > 0 ? (1 - Math.exp(-(lambdaHome + lambdaAway))) * lambdaAway / (lambdaHome + lambdaAway) : 0,
     },
   };
+  probabilities.DC = { '1X': pHome + pDraw, X2: pDraw + pAway, '12': pHome + pAway };
+  probabilities.TEAM_OU = { home: {}, away: {} };
+  for (const line of [0.5, 1.5, 2.5, 3.5]) {
+    const needHome = Math.floor(line - homeGoals) + 1;
+    const needAway = Math.floor(line - awayGoals) + 1;
+    probabilities.TEAM_OU.home[String(line)] = { over: needHome <= 0 ? 1 : sum(ph, needHome), under: needHome <= 0 ? 0 : 1 - sum(ph, needHome) };
+    probabilities.TEAM_OU.away[String(line)] = { over: needAway <= 0 ? 1 : sum(pa, needAway), under: needAway <= 0 ? 0 : 1 - sum(pa, needAway) };
+  }
   const totalGoalsDist = convolve(ph, pa);
   for (const line of [0.5, 1.5, 2.5, 3.5, 4.5, 5.5]) {
     const target = Math.floor(line - homeGoals - awayGoals) + 1;
     const over = target <= 0 ? 1 : sum(totalGoalsDist, target);
     probabilities.OU[String(line)] = { over, under: 1 - over };
   }
+
+  // Conteos LIVE: Poisson residual condicionado al total esperado prepartido y al ritmo observado.
+  function countProjection(baselineExpected, observed, minuteNow, lines) {
+    if (!Number.isFinite(baselineExpected) || baselineExpected <= 0 || !Number.isFinite(observed) || observed < 0) return null;
+    const elapsed = clamp(minuteNow, 0, 90) / 90;
+    const expectedSoFar = Math.max(0.25, baselineExpected * elapsed);
+    const observedPace = observed / expectedSoFar;
+    const shrinkPace = clamp(1 + 0.35 * (observedPace - 1), 0.70, 1.35);
+    const remainingMean = Math.max(0.01, baselineExpected * remainingFraction * shrinkPace);
+    const distribution = poisson(remainingMean, 30);
+    const result = {};
+    for (const line of lines) {
+      const need = Math.floor(line - observed) + 1;
+      const over = need <= 0 ? 1 : sum(distribution, need);
+      result[String(line)] = { over, under: 1 - over };
+    }
+    return { observed, baselineExpected, remainingMean, projectedFinal: observed + remainingMean, paceFactor: shrinkPace, over: result };
+  }
+  const cornerObserved = stats.homeCorners !== null && stats.awayCorners !== null ? stats.homeCorners + stats.awayCorners : null;
+  const cardObserved = stats.homeYellow !== null && stats.awayYellow !== null && stats.homeRed !== null && stats.awayRed !== null
+    ? stats.homeYellow + stats.awayYellow + stats.homeRed + stats.awayRed : null;
+  const cornerProjection = countProjection(finite(input.baselineCounts?.corners), cornerObserved, minute, [6.5,7.5,8.5,9.5,10.5,11.5,12.5]);
+  const cardProjection = countProjection(finite(input.baselineCounts?.cards), cardObserved, minute, [2.5,3.5,4.5,5.5,6.5,7.5]);
+  probabilities.CORNERS = cornerProjection ? cornerProjection.over : null;
+  probabilities.CARDS = cardProjection ? cardProjection.over : null;
+  const finalScores = [];
+  for (let h = 0; h < ph.length; h++) for (let a = 0; a < pa.length; a++) finalScores.push({ home: homeGoals + h, away: awayGoals + a, probability: ph[h] * pa[a] });
+  const topScorelines = finalScores.sort((a, b) => b.probability - a.probability).slice(0, 8);
 
   const now = Math.floor(Date.now() / 1000);
   const observedAt = finite(input.observedAt) ?? now;
@@ -185,6 +225,7 @@ function analyzeLive(input = {}) {
     status: 'ok', model: 'LIVE_POISSON_RESIDUAL_v1', calibratedLive: false, minute, period: input.period || 'unknown',
     score: { home: homeGoals, away: awayGoals }, baselineLambdas: { home: baseHome, away: baseAway },
     remainingLambdas: { home: lambdaHome, away: lambdaAway }, remainingFraction, probabilities,
+    countProjections: { corners: cornerProjection, cards: cardProjection }, topScorelines,
     quality: { score: qualityScore, grade: grade(qualityScore), ageSeconds: age, statCount },
     factors, incidents: incidentsSummary, entries, noEntryReasons,
     disclaimer: 'Estimación heurística no calibrada con históricos live. No es una instrucción para apostar; no se ejecutan apuestas.',
