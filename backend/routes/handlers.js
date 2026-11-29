@@ -200,7 +200,10 @@ const routes = [
     });
     return {status:201,body:{betId:result,mode:'paper',provenance:'manual_unverified',calibratedLive:false,message:'Observación simulada registrada. No se realizó ninguna apuesta.'}};
   }],
-  ['GET','/live-lab',({query})=>require('../validation/liveLab').report(services.getRepos().liveEvaluationRows(Math.min(10000,Math.max(1,Number.parseInt(query.limit,10)||5000))))],
+  ['GET','/live-lab',({query})=>{
+    const repos=services.getRepos(),limit=Math.min(10000,Math.max(1,Number.parseInt(query.limit,10)||5000));
+    return {...require('../validation/liveLab').report(repos.liveEvaluationRows(limit)),temporal:require('../learning/liveTemporal').evaluate(repos.liveTemporalRows(limit))};
+  }],
   ['GET', '/live-bets', ({query})=>{
     const limit=Math.max(1,Math.min(100,Number.parseInt(query.limit,10)||50)),offset=Math.max(0,Math.min(100000,Number.parseInt(query.offset,10)||0));
     return {bets:services.getRepos().liveBetHistory(limit,offset,query.matchId||null),limit,offset,mode:'paper'};
@@ -212,6 +215,7 @@ const routes = [
     if(bet.outcome!==null)throw new ApiError(422,'Observación ya liquidada');
     const m=await getProvider().getMatch(bet.match_id).catch(()=>null);
     if(!m||m.id!==bet.match_id||m.status!=='finished'||!repos.upsertMatch(m))throw new ApiError(422,'Resultado final no confirmado');
+    repos.observeLiveFinal(m);
     settleFinished(repos,m,await finalStats(getProvider(),m));
     const result=repos.getLiveBet(bet.id);
     if(result.outcome===null)throw new ApiError(422,'No hay datos o reglas de mercado suficientes para liquidación automática');
