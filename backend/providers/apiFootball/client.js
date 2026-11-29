@@ -154,24 +154,34 @@ class ApiFootballProvider extends BaseProvider {
             if (!Number.isFinite(odd) || odd <= 1) continue;
             if (name.includes('match winner')) {
               const sel = v.value === 'Home' ? '1' : v.value === 'Draw' ? 'X' : v.value === 'Away' ? '2' : null;
-              if (sel) out.push({ market: '1X2', selection: sel, line: 0, decimalOdds: odd, source: 'api-football' });
+              if (sel) out.push({ market: '1X2', selection: sel, line: 0, decimalOdds: odd, source: 'api-football:'+String(bk.id??bk.name??'unknown') });
             } else if (name.includes('goals over/under')) {
               const m = String(v.value).match(/(Over|Under)\s+([\d.]+)/i);
-              if (m) out.push({ market: 'OU', selection: m[1].toLowerCase() === 'over' ? 'over' : 'under', line: parseFloat(m[2]), decimalOdds: odd, source: 'api-football' });
+              if (m) out.push({ market: 'OU', selection: m[1].toLowerCase() === 'over' ? 'over' : 'under', line: parseFloat(m[2]), decimalOdds: odd, source: 'api-football:'+String(bk.id??bk.name??'unknown') });
             } else if (name.includes('both teams score')) {
-              const sel = /yes/i.test(v.value) ? 'yes' : 'no';
-              out.push({ market: 'BTTS', selection: sel, line: 0, decimalOdds: odd, source: 'api-football' });
+              const sel = /^yes$/i.test(v.value) ? 'yes' : /^no$/i.test(v.value) ? 'no' : null;
+              if(!sel)continue;
+              out.push({ market: 'BTTS', selection: sel, line: 0, decimalOdds: odd, source: 'api-football:'+String(bk.id??bk.name??'unknown') });
             } else if (name.includes('double chance')) {
               const sel = String(v.value).replace(/\s/g, '').toUpperCase();
-              out.push({ market: 'DC', selection: sel, line: 0, decimalOdds: odd, source: 'api-football' });
+              out.push({ market: 'DC', selection: sel, line: 0, decimalOdds: odd, source: 'api-football:'+String(bk.id??bk.name??'unknown') });
             }
           }
         }
       }
     }
-    // dedup by market/selection/line keep first
-    const seen = new Set();
-    return out.filter((o) => (seen.has(`${o.market}|${o.selection}|${o.line}`) ? false : (seen.add(`${o.market}|${o.selection}|${o.line}`), true)));
+    // Select a complete market from one named bookmaker, never fill missing legs from another.
+    const expected={'1X2':['1','X','2'],OU:['over','under'],BTTS:['yes','no'],DC:['1X','X2','12']};
+    const groups=new Map();
+    for(const o of out){
+      if(o.source.endsWith(':unknown')||!expected[o.market]?.includes(o.selection))continue;
+      const key=o.source+'|'+o.market+'|'+o.line;
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(o);
+    }
+    const complete=[...groups.values()].filter(rows=>rows.length===expected[rows[0].market].length&&new Set(rows.map(o=>o.selection)).size===rows.length);
+    const firstBook=complete.find(rows=>rows[0].market==='1X2')?.[0].source??complete[0]?.[0].source;
+    return complete.filter(rows=>rows[0].source===firstBook).flat();
   }
   defaultCompetitions() { return config.apiFootball.leagues.map((id) => `api-football:comp:${id}`); }
   async getRecentSeasons(_competitionId, count = 2) {
