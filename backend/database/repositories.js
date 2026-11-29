@@ -385,11 +385,11 @@ function createRepositories(db) {
 
   // ---------------------------------------------------------------- LIVE baseline (separate from regular forecasts/predictions)
   function saveLiveBaseline(f) {
-    db.run(\`INSERT INTO live_baselines(match_id, created_at, kickoff_time, model_version, params_json, inputs_json, output_json, quality_json)
+    db.run(`INSERT INTO live_baselines(match_id, created_at, kickoff_time, model_version, params_json, inputs_json, output_json, quality_json)
       VALUES(?,?,?,?,?,?,?,?)
       ON CONFLICT(match_id) DO UPDATE SET created_at=excluded.created_at, kickoff_time=excluded.kickoff_time,
         model_version=excluded.model_version, params_json=excluded.params_json, inputs_json=excluded.inputs_json,
-        output_json=excluded.output_json, quality_json=excluded.quality_json\`,
+        output_json=excluded.output_json, quality_json=excluded.quality_json`,
     f.matchId, nowSec(), f.kickoffTime, f.modelVersion, JSON.stringify(f.params), JSON.stringify(f.inputs),
     JSON.stringify(f.output), JSON.stringify(f.quality));
     return latestLiveBaseline(f.matchId);
