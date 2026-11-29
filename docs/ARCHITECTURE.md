@@ -56,7 +56,7 @@ versión emitida antes del inicio. Los cambios de parámetros quedan en `model_p
 
 Un único archivo SQLite (`data/forecaster.db`) con tablas separadas (teams, tournaments, matches,
 match_stats, match_incidents, h2h_links, standings, odds, forecasts, predictions, model_params,
-collection_runs). Se eligió un archivo en lugar de teams.db/matches.db/predictions.db porque las
+collection_runs, live_baselines, live_entries). `live_baselines` mantiene referencias históricas aisladas del motor normal de pronósticos para evitar fuga de datos y sesgos en el aprendizaje. Se eligió un archivo en lugar de teams.db/matches.db/predictions.db porque las
 consultas cruzan esas entidades constantemente (joins) y las transacciones deben ser atómicas.
 
 ## Añadir un proveedor
