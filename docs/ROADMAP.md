@@ -11,7 +11,8 @@
 ## LIVE INTELLIGENCE (implementación inicial)
 - ✅ Lectura de encuentros en curso y normalización del marcador/minuto.
 - ✅ Probabilidades Poisson residuales condicionadas a marcador y tiempo; ajustes limitados por xG, tiros a puerta, posesión y expulsiones.
-- ✅ Comparación con cuotas IN-PLAY confirmadas manualmente, retiro de margen con el mercado completo, filtros de frescura/calidad y registro/liquidación manual en modo papel.\n- ✅ Referencias históricas guardadas aparte de `forecasts` para evitar contaminar métricas y aprendizaje prepartido.
+- ✅ Comparación con cuotas IN-PLAY confirmadas manualmente, retiro de margen con el mercado completo, filtros de frescura/calidad y registro/liquidación manual en modo papel.
+- ✅ Referencias históricas guardadas aparte de `forecasts` para evitar contaminar métricas y aprendizaje prepartido.
 - ⏳ Recolector live persistente, histórico de snapshots y backtesting walk-forward por minuto/mercado.
 - ⏳ Calibración empírica de probabilidades live por liga, minuto, marcador y mercado.
 
