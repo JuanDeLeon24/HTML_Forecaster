@@ -32,6 +32,9 @@ function validateMatch(m) {
   if (m.tournament && (!m.tournament.id || !m.tournament.name)) e.push('torneo incompleto');
   if (m.status === 'finished') {
     if (!isGoal(m.homeGoals) || !isGoal(m.awayGoals)) e.push(`resultado inválido en partido terminado: ${m.homeGoals}-${m.awayGoals}`);
+  } else if (m.status === 'inprogress') {
+    if (m.homeGoals != null && !isGoal(m.homeGoals)) e.push('marcador LIVE local inválido');
+    if (m.awayGoals != null && !isGoal(m.awayGoals)) e.push('marcador LIVE visitante inválido');
   } else if ((m.homeGoals ?? null) !== null || (m.awayGoals ?? null) !== null) {
     e.push('partido no terminado con marcador final');
   }
@@ -52,7 +55,7 @@ function sanitizeStats(s, ctx = {}) {
       const key = `${side}${k}`;
       const v = s[key];
       if (v === undefined || v === null) { out[key] = null; continue; }
-      if (!isNum(v) || v < lo || v > hi) { bad.push(`${key}=${v}`); out[key] = null; } else out[key] = v;
+      if (!isNum(v) || v < lo || v > hi || (!['Xg','Possession'].includes(k) && !Number.isInteger(v))) { bad.push(`${key}=${v}`); out[key] = null; } else out[key] = v;
     }
   }
   if (out.homePossession !== null && out.awayPossession !== null && Math.abs(out.homePossession + out.awayPossession - 100) > 2) {
@@ -61,7 +64,7 @@ function sanitizeStats(s, ctx = {}) {
   if (out.homeSot !== null && out.homeShots !== null && out.homeSot > out.homeShots) { bad.push('tiros al arco > tiros (local)'); out.homeSot = null; }
   if (out.awaySot !== null && out.awayShots !== null && out.awaySot > out.awayShots) { bad.push('tiros al arco > tiros (visitante)'); out.awaySot = null; }
   if (bad.length) recordError({ source: ctx.source ?? 'validator', endpoint: ctx.endpoint ?? null, error: `estadísticas inválidas: ${bad.join(', ')}`, impact: 'campos anulados; el resto de estadísticas se conserva' });
-  if (out.homeCorners === null && out.homeYellow === null && out.homeXg === null) out.available = false;
+  if (Object.entries(out).every(([k,v]) => k === 'available' || v === null)) out.available = false;
   return out;
 }
 
