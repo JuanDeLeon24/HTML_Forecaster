@@ -12,9 +12,9 @@ function perspective(row, teamId) {
   const isHome = row.home_team_id === teamId;
   const hasStats = row.stats_available === 1;
   const pick = (h, a) => (isHome ? h : a);
-  const statOrNull = (h, a) => (hasStats && h !== null && a !== null ? pick(h, a) : null);
-  const cardsH = hasStats && row.home_yellow !== null ? row.home_yellow + (row.home_red ?? 0) : null;
-  const cardsA = hasStats && row.away_yellow !== null ? row.away_yellow + (row.away_red ?? 0) : null;
+  const statOrNull = (h, a) => (hasStats && Number.isFinite(h) && Number.isFinite(a) ? pick(h, a) : null);
+  const cardsH = hasStats && Number.isFinite(row.home_yellow) && Number.isFinite(row.home_red) ? row.home_yellow + row.home_red : null;
+  const cardsA = hasStats && Number.isFinite(row.away_yellow) && Number.isFinite(row.away_red) ? row.away_yellow + row.away_red : null;
   const gf = pick(row.home_goals, row.away_goals);
   const ga = pick(row.away_goals, row.home_goals);
   return {
@@ -32,7 +32,7 @@ function perspective(row, teamId) {
     sotFor: statOrNull(row.home_sot, row.away_sot),
     sotAgainst: statOrNull(row.away_sot, row.home_sot),
     foulsFor: statOrNull(row.home_fouls, row.away_fouls),
-    redFor: hasStats && row.home_red !== null && row.away_red !== null ? pick(row.home_red, row.away_red) : null,
+    redFor: hasStats && Number.isFinite(row.home_red) && Number.isFinite(row.away_red) ? pick(row.home_red, row.away_red) : null,
   };
 }
 
@@ -103,7 +103,7 @@ function gammaPosterior(values, weights, prior, k) {
  * @param {number} refTime unix del partido a pronosticar (para decaimiento temporal)
  */
 function buildTeamProfile(teamId, rows, venue, baseline, refTime, params = config.model, xgBase = null) {
-  const games = rows.map((r) => perspective(r, teamId));
+  const games = rows.filter(r=>r.start_time<refTime&&(r.home_team_id===teamId||r.away_team_id===teamId)&&Number.isInteger(r.home_goals)&&Number.isInteger(r.away_goals)).sort((a,b)=>b.start_time-a.start_time).map(r=>perspective(r,teamId));
   const venueGames = games.filter((g) => g.isHome === (venue === 'home'));
 
   // Fuerzas ataque/defensa normalizadas (Maher): ajuste por sede + decaimiento temporal + encogimiento
