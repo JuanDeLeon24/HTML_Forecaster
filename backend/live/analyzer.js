@@ -38,7 +38,11 @@ function getProbability(probabilities, market, selection, line = 0) {
   if (market === 'BTTS') return probabilities.BTTS?.[selection] ?? null;
   if (market === 'NEXT_GOAL') return probabilities.NEXT_GOAL?.[selection] ?? null;
   if (market === 'DC') return probabilities.DC?.[selection] ?? null;
-  if (market === 'TEAM_OU') return probabilities.TEAM_OU?.[selection]?.[String(line)] ?? null;
+  if (market === 'TEAM_OU') {
+    const match = String(selection).match(/^(home|away)(?:_(over|under))?$/);
+    if (!match) return null;
+    return probabilities.TEAM_OU?.[match[1]]?.[String(line)]?.[match[2] || 'over'] ?? null;
+  }
   if (market === 'CORNERS') return probabilities.CORNERS?.[String(line)]?.[selection] ?? null;
   if (market === 'CARDS') return probabilities.CARDS?.[String(line)]?.[selection] ?? null;
   return null;
@@ -196,19 +200,25 @@ function analyzeLive(input = {}) {
   const priceGroups = new Map();
   for (const o of oddsRows) {
     const market = String(o.market), selection = String(o.selection), line = finite(o.line) ?? 0;
-    const outcomes = outcomeSets[market];
     const odds = finite(o.odds);
-    if (!outcomes || !outcomes.includes(selection) || odds === null || odds <= 1) continue;
-    const key = market + '|' + line;
-    if (!priceGroups.has(key)) priceGroups.set(key, []);
-    priceGroups.get(key).push({ selection, odds });
+    if (odds === null || odds <= 1) continue;
+    let groupKey = market + '|' + line, normalizedSelection = selection, required = outcomeSets[market];
+    if (market === 'TEAM_OU') {
+      const teamSide = selection.match(/^(home|away)(?:_(over|under))?$/);
+      if (!teamSide) continue;
+      groupKey = market + '|' + teamSide[1] + '|' + line;
+      normalizedSelection = teamSide[2] || 'over';
+      required = ['over','under'];
+    }
+    if (!required || !required.includes(normalizedSelection)) continue;
+    if (!priceGroups.has(groupKey)) priceGroups.set(groupKey, { required, rows: [] });
+    priceGroups.get(groupKey).rows.push({ selection: normalizedSelection, odds });
   }
-  for (const [key, rows] of priceGroups) {
-    const market = key.split('|')[0], required = outcomeSets[market];
-    const bySelection = new Map(rows.map((r) => [r.selection, r.odds]));
-    if (!required.every((s) => bySelection.has(s))) continue;
-    const overround = required.reduce((total, s) => total + 1 / bySelection.get(s), 0);
-    for (const selection of required) noVig.set(key + '|' + selection, (1 / bySelection.get(selection)) / overround);
+  for (const [key, group] of priceGroups) {
+    const bySelection = new Map(group.rows.map((r) => [r.selection, r.odds]));
+    if (!group.required.every((s) => bySelection.has(s))) continue;
+    const overround = group.required.reduce((total, s) => total + 1 / bySelection.get(s), 0);
+    for (const selection of group.required) noVig.set(key + '|' + selection, (1 / bySelection.get(selection)) / overround);
   }
   const entries = oddsRows.map((o) => {
     const odds = finite(o.odds);
@@ -216,7 +226,8 @@ function analyzeLive(input = {}) {
     const p = getProbability(probabilities, String(o.market), String(o.selection), line);
     if (!Number.isFinite(odds) || odds <= 1 || p === null || p <= 0 || p >= 1) return null;
     const rawImplied = 1 / odds;
-    const implied = noVig.get(String(o.market) + '|' + line + '|' + String(o.selection)) ?? rawImplied;
+    const noVigKey = o.market === 'TEAM_OU' ? String(o.market) + '|' + String(o.selection).split('_')[0] + '|' + line + '|' + (String(o.selection).split('_')[1] || 'over') : String(o.market) + '|' + line + '|' + String(o.selection);
+    const implied = noVig.get(noVigKey) ?? rawImplied;
     const edge = p - implied;
     const ev = p * odds - 1;
     const kelly = clamp((p * odds - 1) / (odds - 1), 0, 1);
