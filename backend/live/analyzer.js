@@ -145,17 +145,23 @@ function analyzeLive(input = {}) {
   qualityScore = clamp(qualityScore, 0, 100);
 
   const oddsRows = Array.isArray(input.odds) ? input.odds : [];
+  const oneXTwo = oddsRows.filter((o) => o.market === '1X2' && ['1','X','2'].includes(String(o.selection)) && finite(o.odds) > 1);
+  const oneXTwoSelections = new Set(oneXTwo.map((o) => String(o.selection)));
+  const oneXTwoOverround = oneXTwo.reduce((s, o) => s + 1 / Number(o.odds), 0);
+  const hasComplete1X2 = oneXTwoSelections.size === 3 && oneXTwoOverround > 0;
   const entries = oddsRows.map((o) => {
     const odds = finite(o.odds);
     const line = finite(o.line) ?? 0;
     const p = getProbability(probabilities, String(o.market), String(o.selection), line);
     if (!Number.isFinite(odds) || odds <= 1 || p === null || p <= 0 || p >= 1) return null;
-    const implied = 1 / odds;
+    const rawImplied = 1 / odds;
+    const implied = o.market === '1X2' && hasComplete1X2 ? rawImplied / oneXTwoOverround : rawImplied;
     const edge = p - implied;
     const ev = p * odds - 1;
     const kelly = clamp((p * odds - 1) / (odds - 1), 0, 1);
     const reasons = [];
     if (qualityScore < 65) reasons.push('Calidad de datos inferior a 65/100.');
+    if (age > 120) reasons.push('Datos en vivo desactualizados (más de 120 segundos).');
     if (minute >= 85) reasons.push('Ventana de tiempo restante demasiado corta.');
     if (edge < 0.04) reasons.push('Ventaja estimada inferior a 4 puntos porcentuales.');
     if (ev < 0.03) reasons.push('Valor esperado inferior al 3%.');
@@ -166,6 +172,7 @@ function analyzeLive(input = {}) {
 
   const noEntryReasons = [];
   if (qualityScore < 65) noEntryReasons.push('Calidad de datos insuficiente.');
+  if (age > 120) noEntryReasons.push('Datos en vivo desactualizados (más de 120 segundos).');
   if (minute >= 85) noEntryReasons.push('Minuto demasiado avanzado para emitir una señal.');
   if (!oddsRows.length) noEntryReasons.push('Añade cuotas actuales verificadas para calcular valor esperado.');
   if (statCount < 4) noEntryReasons.push('Faltan estadísticas en vivo; no se habilitan candidatos.');
