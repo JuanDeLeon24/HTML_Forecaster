@@ -3,6 +3,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { analyzeLive } = require('../backend/live/analyzer');
 const { mapEvent } = require('../backend/providers/sofascore/mapper');
+const { Database } = require('../backend/database/db');
+const { createRepositories } = require('../backend/database/repositories');
 
 function healthyInput(overrides = {}) {
   return {
@@ -66,4 +68,34 @@ test('Sofascore mapper preserves in-progress score and elapsed minute', () => {
   assert.equal(event.homeGoals, 2);
   assert.equal(event.awayGoals, 1);
   assert.equal(event.liveMinute, 67);
+});
+
+
+test('LIVE: future-dated snapshots cannot pass the entry filter', () => {
+  const future = analyzeLive(healthyInput({ observedAt: Math.floor(Date.now() / 1000) + 300, odds: [{ market: '1X2', selection: '1', odds: 5 }] }));
+  assert.equal(future.quality.score, 0);
+  assert.ok(future.entries.every((e) => e.status === 'NO_ENTRY'));
+  assert.ok(future.noEntryReasons.some((x) => /futuro/i.test(x)));
+});
+
+test('LIVE paper log: saves an entry and settles its virtual P&L', () => {
+  const repos = createRepositories(new Database(':memory:'));
+  const matchId = 'test:event:live-1';
+  const saved = repos.upsertMatch({
+    id: matchId, provider: 'test', tournament: null, startTime: Math.floor(Date.now() / 1000),
+    status: 'inprogress', home: { id: 'test:team:1', name: 'Home' }, away: { id: 'test:team:2', name: 'Away' },
+    homeGoals: 1, awayGoals: 0,
+  });
+  assert.equal(saved, true);
+  const entry = repos.createLiveEntry({
+    matchId, minute: 62, homeGoals: 1, awayGoals: 0, market: '1X2', selection: '1', line: 0,
+    odds: 2.2, probability: 0.55, edge: 0.08, expectedValue: 0.21, qualityScore: 85,
+    stakeUnits: 0.25, snapshot: { model: 'test-live' },
+  });
+  assert.ok(entry.id > 0);
+  assert.equal(repos.liveEntries(10).length, 1);
+  const settled = repos.settleLiveEntry(entry.id, 'won');
+  assert.equal(settled.state, 'won');
+  assert.equal(settled.profit_units, 0.3);
+  assert.equal(repos.settleLiveEntry(entry.id, 'lost'), null);
 });
