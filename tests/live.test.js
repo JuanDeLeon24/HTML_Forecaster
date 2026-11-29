@@ -167,6 +167,14 @@ test('LIVE API: creates a pre-match baseline from prior games only when a fixtur
   assert.notEqual(analysis.body.baselineLambdas.home, 99, 'server replaces client-supplied lambdas with verified historical baseline');
   assert.ok(analysis.body.countProjections.corners, 'historical corner baseline feeds live projections');
   assert.ok(analysis.body.probabilities.DC['1X'] >= analysis.body.probabilities['1X2']['1']);
+
+  const paperEntry = await dispatch('POST', '/live/entries', {}, {
+    matchId, stakeUnits: 0.25, market: '1X2', selection: '1', line: 0,
+    input: { matchId, minute: 28, odds: [{ market: '1X2', selection: '1', odds: 100 }] },
+  });
+  assert.equal(paperEntry.status, 200, paperEntry.body.error);
+  assert.equal(paperEntry.body.entry.market, '1X2');
+  assert.match(paperEntry.body.note, /modo papel/i);
 });
 
 test('LIVE: team goals, double chance, corners and card distributions are internally consistent', () => {
