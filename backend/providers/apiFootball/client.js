@@ -20,6 +20,7 @@ class ApiFootballProvider extends BaseProvider {
    * se activa y la recolección termina con 0 partidos como si fuera un día sin fútbol.
    */
   async get(path) {
+    if(this.quotaBlockedUntil>Date.now()){const e=new Error('API-Football: cuota temporalmente agotada');e.code='QUOTA';throw e;}
     const json = await this.http.getJson(`${this.baseUrl}${path}`);
     const raw = json?.errors;
     const messages = Array.isArray(raw) ? raw : raw && typeof raw === 'object' ? Object.values(raw) : [];
@@ -29,6 +30,7 @@ class ApiFootballProvider extends BaseProvider {
       const err = new Error(`API-Football: ${text}`);
       err.provider = 'api-football';
       err.code = /request limit|rate limit|too many requests/i.test(text) ? 'QUOTA' : 'PROVIDER';
+      if(err.code==='QUOTA')this.quotaBlockedUntil=Date.now()+(/day|daily/i.test(text)?3600000:60000);
       throw err;
     }
     return json;
