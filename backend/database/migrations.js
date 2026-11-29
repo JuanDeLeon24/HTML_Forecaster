@@ -2,6 +2,10 @@
 /**
  * Migraciones incrementales e idempotentes (bases creadas con versiones anteriores,
  * incluida la base guardada en el navegador por la versión de archivo único).
+ *
+ * Soporta dos tipos de migración:
+ *  - ALTER TABLE ADD COLUMN (para columnas nuevas en tablas existentes)
+ *  - CREATE TABLE IF NOT EXISTS (para tablas nuevas)
  */
 const COLUMNS = [
   ['predictions', 'calibrated', 'INTEGER NOT NULL DEFAULT 0'],
@@ -16,10 +20,43 @@ const COLUMNS = [
   ['value_bets', 'clv', 'REAL'],
 ];
 
+const TABLES = [
+  `
+  CREATE TABLE IF NOT EXISTS live_bets (
+    id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+    match_id              TEXT NOT NULL REFERENCES matches(id),
+    market                TEXT NOT NULL,
+    selection             TEXT NOT NULL,
+    line                  REAL NOT NULL DEFAULT 0,
+    odds                  REAL NOT NULL,
+    live_odds REAL,
+    model_probability     REAL NOT NULL,
+    implied_probability   REAL NOT NULL,
+    edge_percent          REAL NOT NULL,
+    expected_value        REAL NOT NULL,
+    kelly_fraction        REAL NOT NULL,
+    stake                 REAL NOT NULL,
+    confidence_score      REAL NOT NULL,
+    minute                INTEGER NOT NULL,
+    home_goals_at_bet     INTEGER,
+    away_goals_at_bet     INTEGER,
+    outcome               INTEGER,
+    profit                REAL,
+    created_at            INTEGER NOT NULL,
+    settled_at            INTEGER
+  )
+  `,
+  `CREATE INDEX IF NOT EXISTS idx_livebet_match ON live_bets(match_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_livebet_open ON live_bets(outcome, settled_at)`,
+];
+
 function migrate(db) {
   for (const [table, col, def] of COLUMNS) {
     const cols = db.all(`PRAGMA table_info(${table})`).map((c) => c.name);
     if (cols.length && !cols.includes(col)) db.run(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+  }
+  for (const stmt of TABLES) {
+    db.run(stmt);
   }
 }
 

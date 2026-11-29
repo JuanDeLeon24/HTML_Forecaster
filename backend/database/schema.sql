@@ -220,6 +220,33 @@ CREATE TABLE IF NOT EXISTS value_bets (
 );
 CREATE INDEX IF NOT EXISTS idx_value_match ON value_bets(match_id);
 
+-- Apuestas en vivo (live betting) - entradas realizadas durante el partido
+CREATE TABLE IF NOT EXISTS live_bets (
+  id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+  match_id              TEXT NOT NULL REFERENCES matches(id),
+  market                TEXT NOT NULL,        -- 1X2 | DC | OU | BTTS | CORNERS | CARDS | TEAM_OU
+  selection             TEXT NOT NULL,        -- 1 | X | 2 | 1X | over | yes | home | away ...
+  line                  REAL NOT NULL DEFAULT 0,
+  odds                  REAL NOT NULL,        -- cuota en el momento de la apuesta
+  live_odds REAL,                             -- cuota actual del mercado (para seguimiento)
+  model_probability     REAL NOT NULL,        -- probabilidad del modelo en vivo en el momento
+  implied_probability   REAL NOT NULL,        -- 1/odds (probabilidad implícita de la cuota)
+  edge_percent          REAL NOT NULL,
+  expected_value        REAL NOT NULL,
+  kelly_fraction        REAL NOT NULL,
+  stake                 REAL NOT NULL,
+  confidence_score      REAL NOT NULL,
+  minute                INTEGER NOT NULL,     -- minuto del partido cuando se apostó
+  home_goals_at_bet     INTEGER,              -- marcador local al apostar
+  away_goals_at_bet     INTEGER,              -- marcador visitante al apostar
+  outcome               INTEGER,              -- 1 ganó, 0 perdió, NULL pendiente
+  profit                REAL,
+  created_at            INTEGER NOT NULL,
+  settled_at            INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_livebet_match ON live_bets(match_id);
+CREATE INDEX IF NOT EXISTS idx_livebet_open ON live_bets(outcome, settled_at);
+
 CREATE TABLE IF NOT EXISTS calibration_results (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
   scope       TEXT NOT NULL,                 -- mercado o modelo

@@ -10,6 +10,8 @@ const jobs = require('../lib/jobs');
 const { getProvider } = require('../providers');
 const { refreshLive } = require('../collectors/live');
 const { analyzeLive } = require('../engine/live');
+const { evaluateValue } = require('../engine/valueBets');
+const { marginal } = require('../engine/combinations');
 const { sendWhatsApp, buildTopMessage } = require('../lib/whatsapp');
 const { isIsoDate, today, nowSec, localDate, shiftDate } = require('../lib/dates');
 const { buildRankings } = require('../engine/ranking');
@@ -171,6 +173,102 @@ const routes = [
       return { match: m, stats: repos.statsFor(m.id), live: analyzeLive(m, repos.statsFor(m.id), repos.incidentsFor(m.id), forecast?.output) };
     });
     return { date, count: matches.length, refreshed, refreshError, matches };
+  }],
+
+  /** Colocar una apuesta en vivo (live betting) durante un partido en curso. */
+  ['POST', '/live-bet', async ({ query, body }) => {
+    const repos = services.getRepos();
+    const { matchId, market, selection, line, stake } = body || {};
+    if (!matchId || !market || !selection || !stake || stake <= 0) {
+      throw new ApiError(400, 'Se requieren: matchId, market, selection, stake (>0)');
+    }
+    const match = repos.getMatch(matchId);
+    if (!match) throw new ApiError(404, 'Partido no encontrado');
+    if (match.status !== 'inprogress') throw new ApiError(400, 'El partido no está en vivo');
+    const forecast = repos.latestForecast(match.id);
+    if (!forecast || forecast.output.status !== 'ok') {
+      throw new ApiError(400, 'No hay pronóstico disponible para este partido');
+    }
+    const stats = repos.statsFor(match.id);
+    const incidents = repos.incidentsFor(match.id);
+    const now = Math.floor(Date.now() / 1000);
+    const live = analyzeLive(match, stats, incidents, forecast.output, now);
+    if (!live.probabilities) throw new ApiError(400, 'No se pudieron calcular probabilidades en vivo');
+
+    // Calcular probabilidad del modelo para la selección elegida
+    const leg = { market, selection, line: Number(line ?? 0) };
+    const p = marginal(live.probabilities, leg);
+    if (!Number.isFinite(p) || p <= 0 || p >= 1) {
+      throw new ApiError(400, 'Selección no válida para este mercado en vivo');
+    }
+
+    // Buscar cuota del mercado si existe (odds guardadas)
+    const oddsRows = repos.oddsFor(match.id);
+    const oddRow = oddsRows.find((o) => o.market === market && o.selection === selection && (o.line ?? 0) === (Number(line ?? 0)));
+    const decimalOdds = oddRow?.decimal_odds ?? null;
+    if (!decimalOdds || decimalOdds <= 1) {
+      // Si no hay cuota guardada, calcular cuota justa desde probabilidad del modelo con un margen asumido
+      const fairOdds = 1 / p;
+      const assumedOverround = 0.05; // 5% margen de la casa
+      const decimalOddsCalc = fairOdds / (1 - assumedOverround / 2);
+      // Usar la cuota justa como referencia pero marcar como estimada
+    }
+    const oddsToUse = decimalOdds ?? (1 / p) / (1 - 0.025);
+
+    const impliedProb = 1 / oddsToUse;
+    const edge = p - impliedProb;
+    const ev = p * oddsToUse - 1;
+    const b = oddsToUse - 1;
+    const kelly = b > 0 ? Math.max(0, (b * p - (1 - p)) / b) : 0;
+    const kellyFractional = kelly * config.model.kellyFraction;
+    const suggestedStake = Math.min(config.model.bankroll * kellyFractional, config.model.bankroll * config.model.maxStakePct);
+
+    // Validar que el stake solicitado no exceda el bankroll disponible
+    const openBets = repos.openLiveBetsAll();
+    const openStake = openBets.reduce((s, b) => s + (b.stake ?? 0), 0);
+    const remainingBankroll = config.model.bankroll - openStake;
+    if (stake > remainingBankroll) {
+      throw new ApiError(400, `Stake excede el bankroll disponible en vivo (${remainingBankroll.toFixed(2)} u)`);
+    }
+
+    const betId = repos.saveLiveBet({
+      matchId, market, selection, line: Number(line ?? 0), odds: oddsToUse,
+      liveOdds: decimalOdds ?? null, modelProbability: p, impliedProbability: impliedProb,
+      edgePercent: edge, expectedValue: ev, kellyFraction: kellyFractional,
+      stake, confidenceScore: Math.round(p * 100), minute: live.minute ?? 0,
+      homeGoalsAtBet: match.home_goals ?? null, awayGoalsAtBet: match.away_goals ?? null,
+    });
+
+    return {
+      status: 201,
+      body: {
+        betId: Number(betId.lastInsertRowid),
+        matchId, market, selection, line: Number(line ?? 0),
+        odds: oddsToUse, probability: p, impliedProbability: impliedProb,
+        edgePercent: edge, expectedValue: ev, kellyFraction: kellyFractional,
+        stake, confidenceScore: Math.round(p * 100), minute: live.minute ?? 0,
+        liveAnalysis: { minute: live.minute, score: live.score, probabilities: live.probabilities },
+        message: 'Apuesta en vivo registrada',
+      },
+    };
+  }],
+
+  /** Listar apuestas en vivo abiertas (opcionalmente filtrar por partido). */
+  ['GET', '/live-bets', ({ query }) => {
+    const repos = services.getRepos();
+    if (query.matchId) {
+      return { matchId: query.matchId, bets: repos.liveBetsForMatch(query.matchId) };
+    }
+    return { bets: repos.openLiveBetsAll() };
+  }],
+
+  /** Liquidar una apuesta en vivo manualmente. */
+  ['POST', '/live-bet/:id/settle', async ({ params, body }) => {
+    const repos = services.getRepos();
+    const { outcome, profit } = body || {};
+    if (outcome === undefined || outcome === null) throw new ApiError(400, 'Se requiere outcome (1 o 0)');
+    repos.settleLiveBet(Number(params.id), outcome, profit ?? 0);
+    return { ok: true, betId: Number(params.id), outcome, profit: profit ?? 0 };
   }],
 
   /** Texto del resumen para enviarlo desde WhatsApp Web (tu cuenta) sin APIs de pago. */

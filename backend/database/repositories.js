@@ -352,6 +352,40 @@ function createRepositories(db) {
     return db.all(`SELECT v.*, m.start_time FROM value_bets v JOIN matches m ON m.id=v.match_id WHERE v.outcome IS NOT NULL ORDER BY m.start_time`);
   }
 
+  // ---------------------------------------------------------------- apuestas en vivo
+  function saveLiveBet(bet) {
+    const now = nowSec();
+    return db.run(`INSERT INTO live_bets(match_id, market, selection, line, odds, live_odds, model_probability,
+      implied_probability, edge_percent, expected_value, kelly_fraction, stake, confidence_score, minute,
+      home_goals_at_bet, away_goals_at_bet, created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      bet.matchId, bet.market, bet.selection, bet.line ?? 0, bet.odds, bet.liveOdds ?? null,
+      bet.modelProbability, bet.impliedProbability, bet.edgePercent, bet.expectedValue,
+      bet.kellyFraction, bet.stake, bet.confidenceScore, bet.minute,
+      bet.homeGoalsAtBet ?? null, bet.awayGoalsAtBet ?? null, now);
+  }
+
+  function openLiveBets(matchId) {
+    return db.all('SELECT * FROM live_bets WHERE match_id=? AND outcome IS NULL ORDER BY created_at', matchId);
+  }
+
+  function openLiveBetsAll() {
+    return db.all('SELECT * FROM live_bets WHERE outcome IS NULL ORDER BY created_at DESC');
+  }
+
+  function settleLiveBet(id, outcome, profit) {
+    db.run('UPDATE live_bets SET outcome=?, profit=?, settled_at=? WHERE id=?', outcome, profit, nowSec(), id);
+  }
+
+  function liveBetsBetween(fromSec, toSec) {
+    return db.all(`SELECT l.*, m.start_time, m.tournament_name, ht.name AS home_name, at.name AS away_name FROM live_bets l
+      JOIN matches m ON m.id=l.match_id JOIN teams ht ON ht.id=m.home_team_id JOIN teams at ON at.id=m.away_team_id
+      WHERE l.created_at >= ? AND l.created_at < ? ORDER BY l.created_at DESC`, fromSec, toSec);
+  }
+
+  function liveBetsForMatch(matchId) {
+    return db.all('SELECT * FROM live_bets WHERE match_id=? ORDER BY created_at DESC', matchId);
+  }
+
   function modelPredictionsFor(forecastId) { return db.all('SELECT * FROM model_predictions WHERE forecast_id=?', forecastId); }
 
   function saveEloSnapshot(teamId, r) {
@@ -432,6 +466,7 @@ function createRepositories(db) {
     picksForForecasts, settledLambdas, settledForecastOutputs, saveModelPredictions, saveValueBets, openValueBets, settleValueBet, applyDailyExposure,
     valueBetsBetween, settledValueBets, modelPredictionsFor, saveEloSnapshot, recordTraining, recordCalibration, recordBacktest, trainingHistory,
     latestCalibration, tournamentsList, teamsSearch, getParam, setParam, allParams, startRun, finishRun, lastRuns, counts,
+    saveLiveBet, openLiveBets, openLiveBetsAll, settleLiveBet, liveBetsBetween, liveBetsForMatch,
   };
 }
 
