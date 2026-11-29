@@ -143,14 +143,25 @@ function heatmap(mx) {
 
 function valueTable(v) {
   if (!v || !v.length) return '<div class="muted text-sm">No hay cuotas registradas para este partido.</div>';
-  return `<div class="scroll-x"><table class="t"><thead><tr><th>Selección</th><th>Prob.</th><th>Cuota</th><th>Edge</th><th>EV</th><th>CLV</th><th>Stake</th></tr></thead><tbody>${v.slice(0, 12).map((x) => `<tr>
+  return `<div class="scroll-x"><table class="t"><thead><tr><th>Selección</th><th>Prob.</th><th>CI95</th><th>Cuota</th><th>Edge</th><th>EV</th><th>CLV</th><th>Stake</th></tr></thead><tbody>${v.slice(0, 12).map((x) => {
+    const ci = x.ci95;
+    const ciText = ci && ci.ci95 && ci.ci95[0] !== null
+      ? `${Math.round(ci.ci95[0] * 100)}%–${Math.round(ci.ci95[1] * 100)}%`
+      : '—';
+    const ciLevel = x.ci95Level || '—';
+    const ciClass = ciLevel === 'high' ? 'ok' : ciLevel === 'medium' ? '' : 'ko';
+    const clv = x.clv !== null ? `${x.clv > 0 ? '+' : ''}${(x.clv * 100).toFixed(1)}%` : '—';
+    const clvClass = x.clv !== null && x.clv > 0 ? 'ok' : x.clv !== null && x.clv < 0 ? 'ko' : '';
+    return `<tr>
     <td>${HF.esc(x.label)}${x.accepted ? ' <span class="badge q-A">valor</span>' : x.discardReason ? `<div class="text-xs muted">${HF.esc(x.discardReason)}</div>` : ''}</td>
-    <td class="num">${HF.pct(x.probability, 1)}</td><td class="num">${HF.n(x.odds)}</td>
+    <td class="num">${HF.pct(x.probability, 1)}</td><td class="num ${ciClass}" title="Std Dev: ${ci?.stdDev ? HF.pct(ci.stdDev) : '—'} · n=${ci?.n}">${ciText}</td>
+    <td class="num">${HF.n(x.odds)}</td>
     <td class="num ${x.edge > 0 ? 'ok' : 'ko'}">${x.edge !== undefined ? `${x.edge > 0 ? '+' : ''}${(x.edge * 100).toFixed(1)}%` : '—'}</td>
     <td class="num ${x.ev > 0 ? 'ok' : 'ko'}">${x.ev > 0 ? '+' : ''}${HF.pct(x.ev, 1)}</td>
-    <td class="num ${x.clv !== null && x.clv > 0 ? 'ok' : x.clv !== null && x.clv < 0 ? 'ko' : ''}">${x.clv !== null ? `${x.clv > 0 ? '+' : ''}${(x.clv * 100).toFixed(1)}%` : '—'}</td>
-    <td class="num">${x.accepted ? HF.n(x.stake) : '—'}</td></tr>`).join('')}</tbody></table></div>
-    <p class="text-xs muted mt-2">Edge = prob. modelo − prob. implícita sin margen. EV = prob × cuota − 1. CLV = diferencia probabilidad implícita cierre − apertura (positivo = valor capturado). Stake = Kelly fraccional sobre la banca configurada, con tope. Solo se recomiendan las que superan todos los filtros.</p>`;
+    <td class="num ${clvClass}">${clv}</td>
+    <td class="num">${x.accepted ? HF.n(x.stake) : '—'}</td></tr>`;
+  }).join('')}</tbody></table></div>
+    <p class="text-xs muted mt-2">Edge = prob. modelo − prob. implícita sin margen. EV = prob × cuota − 1. CI95 = intervalo de confianza al 95% entre submodelos (ancho menor = más certeza). CLV = diferencia probabilidad implícita cierre − apertura. Stake = Kelly fraccional sobre la banca configurada, con tope. Solo se recomiendan las que superan todos los filtros.</p>`;
 }
 
 function combosList(c) {

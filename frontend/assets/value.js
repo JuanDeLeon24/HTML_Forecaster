@@ -12,14 +12,24 @@ HF.pages.value = (root) => {
   <section class="panel"><div class="panel-h"><h2>Descartadas automáticamente</h2></div><div class="scroll-x" id="disc"></div></section>
   <p class="text-xs muted">Edge = P(modelo) − P(implícita sin margen) · EV = P × cuota − 1 · Kelly = (b·p − q)/b · Stake = banca × Kelly fraccional (con tope por apuesta). Descartes: EV no positivo, edge bajo, confianza &lt; mínimo, mercado mal calibrado históricamente o margen de la casa alto (poca liquidez). El valor depende de que el modelo esté bien calibrado: revisa «Calibración y backtesting».</p>`;
 
-  const table = (rows, accepted) => (rows.length ? `<table class="t"><thead><tr><th>Partido</th><th>Selección</th><th>Prob.</th><th>Implícita</th><th>Cuota</th><th>Edge</th><th>EV</th><th>Kelly</th><th>Stake</th><th>Confianza</th><th>CLV</th>${accepted ? '<th>Resultado</th>' : '<th>Motivo</th>'}</tr></thead><tbody>
-    ${rows.map((v) => `<tr><td><a href="${HF.link('analysis', { id: v.match_id })}">${HF.esc(v.match)}</a><div class="text-xs muted">${HF.esc(v.tournament_name || '')} · ${HF.time(v.start_time)}</div></td>
-      <td>${HF.esc(v.label)}</td><td class="num">${HF.pct(v.model_probability, 1)}</td><td class="num">${HF.pct(v.bookmaker_probability, 1)}</td><td class="num">${HF.n(v.odds)}</td>
-      <td class="num ${v.edge_percent > 0 ? 'ok' : 'ko'}">${v.edge_percent > 0 ? '+' : ''}${(v.edge_percent * 100).toFixed(1)}%</td>
-      <td class="num ${v.expected_value > 0 ? 'ok' : 'ko'}">${v.expected_value > 0 ? '+' : ''}${HF.pct(v.expected_value, 1)}</td>
-      <td class="num">${HF.pct(v.kelly_fraction, 1)}</td><td class="num">${accepted ? HF.n(v.stake) : '—'}</td><td class="num">${Math.round(v.confidence_score)}</td>
-      <td class="num ${v.clv !== null && v.clv > 0 ? 'ok' : v.clv !== null && v.clv < 0 ? 'ko' : ''}">${v.clv !== null ? `${v.clv > 0 ? '+' : ''}${(v.clv * 100).toFixed(1)}%` : '—'}</td>
-      ${accepted ? `<td>${v.outcome === null ? '<span class="muted">pendiente</span>' : `${HF.outcome(v.outcome)} <span class="num">${v.profit >= 0 ? '+' : ''}${HF.n(v.profit)}</span>`}</td>` : `<td class="text-xs muted">${HF.esc(v.discard_reason || '')}</td>`}</tr>`).join('')}
+  const table = (rows, accepted) => (rows.length ? `<table class="t"><thead><tr><th>Partido</th><th>Selección</th><th>Prob.</th><th>CI95</th><th>Implícita</th><th>Cuota</th><th>Edge</th><th>EV</th><th>Kelly</th><th>Stake</th><th>Confianza</th><th>CLV</th>${accepted ? '<th>Resultado</th>' : '<th>Motivo</th>'}</tr></thead><tbody>
+    ${rows.map((v) => {
+      const ci = v.ci95;
+      const ciText = ci && ci.ci95 && ci.ci95[0] !== null
+        ? `${Math.round(ci.ci95[0] * 100)}%–${Math.round(ci.ci95[1] * 100)}%`
+        : '—';
+      const ciLevel = v.ci95Level || '—';
+      const ciClass = ciLevel === 'high' ? 'ok' : ciLevel === 'medium' ? '' : 'ko';
+      const clv = v.clv !== null ? `${v.clv > 0 ? '+' : ''}${(v.clv * 100).toFixed(1)}%` : '—';
+      const clvClass = v.clv !== null && v.clv > 0 ? 'ok' : v.clv !== null && v.clv < 0 ? 'ko' : '';
+      return `<tr><td><a href="${HF.link('analysis', { id: v.match_id })}">${HF.esc(v.match)}</a><div class="text-xs muted">${HF.esc(v.tournament_name || '')} · ${HF.time(v.start_time)}</div></td>
+        <td>${HF.esc(v.label)}</td><td class="num">${HF.pct(v.model_probability, 1)}</td><td class="num ${ciClass}" title="Std Dev: ${ci?.stdDev ? HF.pct(ci.stdDev) : '—'} · n=${ci?.n}">${ciText}</td>
+        <td class="num">${HF.pct(v.bookmaker_probability, 1)}</td><td class="num">${HF.n(v.odds)}</td>
+        <td class="num ${v.edge_percent > 0 ? 'ok' : 'ko'}">${v.edge_percent > 0 ? '+' : ''}${(v.edge_percent * 100).toFixed(1)}%</td>
+        <td class="num ${v.expected_value > 0 ? 'ok' : 'ko'}">${v.expected_value > 0 ? '+' : ''}${HF.pct(v.expected_value, 1)}</td>
+        <td class="num">${HF.pct(v.kelly_fraction, 1)}</td><td class="num">${accepted ? HF.n(v.stake) : '—'}</td><td class="num">${Math.round(v.confidence_score)}</td>
+        <td class="num ${clvClass}">${clv}</td>
+        ${accepted ? `<td>${v.outcome === null ? '<span class="muted">pendiente</span>' : `${HF.outcome(v.outcome)} <span class="num">${v.profit >= 0 ? '+' : ''}${HF.n(v.profit)}</span>`}</td>` : `<td class="text-xs muted">${HF.esc(v.discard_reason || '')}</td>`}</tr>`).join('')}
     </tbody></table>` : `<div class="empty">${accepted ? 'Ninguna selección supera los filtros de valor para esta fecha.' : 'Sin cuotas registradas para esta fecha.'}</div>`);
 
   async function load() {
