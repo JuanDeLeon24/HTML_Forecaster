@@ -96,6 +96,6 @@ test('LIVE paper log: saves an entry and settles its virtual P&L', () => {
   assert.equal(repos.liveEntries(10).length, 1);
   const settled = repos.settleLiveEntry(entry.id, 'won');
   assert.equal(settled.state, 'won');
-  assert.equal(settled.profit_units, 0.3);
+  assert.ok(Math.abs(settled.profit_units - 0.3) < 1e-9);
   assert.equal(repos.settleLiveEntry(entry.id, 'lost'), null);
 });
