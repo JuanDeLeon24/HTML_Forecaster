@@ -201,7 +201,8 @@ function analyzeLive(input = {}) {
   for (const o of oddsRows) {
     const market = String(o.market), selection = String(o.selection), line = finite(o.line) ?? 0;
     const odds = finite(o.odds);
-    if (odds === null || odds <= 1) continue;
+    const quoteAt = finite(o.observedAt);
+    if (odds === null || odds <= 1 || quoteAt === null || quoteAt > now + 5 || now - quoteAt > 120) continue;
     let groupKey = market + '|' + line, normalizedSelection = selection, required = outcomeSets[market];
     if (market === 'TEAM_OU') {
       const teamSide = selection.match(/^(home|away)(?:_(over|under))?$/);
