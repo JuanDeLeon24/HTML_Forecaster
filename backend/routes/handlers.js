@@ -214,9 +214,9 @@ const routes = [
       } else {
         input.baselineManual = true;
       }
-      if (forecast?.output?.corners?.expected != null || forecast?.output?.cards?.expected != null) {
-        input.baselineCounts = { corners: forecast.output.corners?.expected ?? null, cards: forecast.output.cards?.expected ?? null };
-      }
+      input.baselineCounts = forecast?.output?.lambdas ? {
+        corners: forecast.output.corners?.expected ?? null, cards: forecast.output.cards?.expected ?? null,
+      } : { corners: null, cards: null };
       if (input.minute === undefined) throw new ApiError(400, 'Indica el minuto actual del encuentro');
       if (input.homeGoals === undefined) input.homeGoals = match.home_goals;
       if (input.awayGoals === undefined) input.awayGoals = match.away_goals;
