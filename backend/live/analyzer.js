@@ -6,7 +6,7 @@
  * No convierte datos ausentes en estadísticas supuestas.
  */
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
-const finite = (x) => Number.isFinite(Number(x)) ? Number(x) : null;
+const finite = (x) => x === null || x === undefined || x === '' ? null : (Number.isFinite(Number(x)) ? Number(x) : null);
 
 function poisson(lambda, max = 12) {
   const p = Array(max + 1).fill(0);
