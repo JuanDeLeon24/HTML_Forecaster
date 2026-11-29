@@ -11,6 +11,7 @@ const { FootballDataProvider } = require('./footballData/client');
 const { ApiFootballProvider } = require('./apiFootball/client');
 const { FootballDataCoUkProvider } = require('./footballDataCoUk/client');
 const { TheSportsDbProvider } = require('./thesportsdb/client');
+const { WplayProvider } = require('./wplay/client');
 const { FailoverProvider } = require('./fallback');
 
 const registry = {
@@ -19,6 +20,7 @@ const registry = {
   'football-data-co-uk': () => new FootballDataCoUkProvider(),
   'api-football': () => new ApiFootballProvider(),
   thesportsdb: () => new TheSportsDbProvider(),
+  wplay: () => new WplayProvider(),
 };
 
 let current = null;

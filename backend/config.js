@@ -57,6 +57,18 @@ const config = {
     baseUrl: process.env.THE_SPORTS_DB_BASE_URL || 'https://www.thesportsdb.com/api/v1/json/3',
     apiKey: process.env.THE_SPORTS_DB_API_KEY || null,
   },
+  // Wplay (apuestas en vivo Colombia - requiere login con tus credenciales)
+  wplay: {
+    enabled: process.env.WPLAY_ENABLED === '1',
+    baseUrl: process.env.WPLAY_BASE_URL || 'https://apuestas.wplay.co',
+    loginUrl: process.env.WPLAY_LOGIN_URL || 'https://apuestas.wplay.co/es/login',
+    // Tus credenciales van en .env (NUNCA en este archivo ni en GitHub)
+    email: process.env.WPLAY_EMAIL || null,
+    password: process.env.WPLAY_PASSWORD || null,
+    // Partidos en vivo que quieres seguir (IDs de evento de Wplay)
+    liveEventIds: list(process.env.WPLAY_LIVE_EVENT_IDS || '34122057').map(String),
+    minIntervalMs: int(process.env.WPLAY_INTERVAL_MS, 30000),
+  },
   whatsapp: {
     enabled: process.env.WHATSAPP_ENABLED === '1',
     autoSend: process.env.WHATSAPP_AUTO === '1',
