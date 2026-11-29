@@ -194,7 +194,7 @@ function analyzeLive(input = {}) {
   const oddsRows = Array.isArray(input.odds) ? input.odds : [];
   const noVig = new Map();
   const outcomeSets = {
-    '1X2': ['1','X','2'], NEXT_GOAL: ['1','X','2'], BTTS: ['yes','no'],
+    '1X2': ['1','X','2'], DC: ['1X','X2','12'], NEXT_GOAL: ['1','X','2'], BTTS: ['yes','no'],
     OU: ['over','under'], CORNERS: ['over','under'], CARDS: ['over','under'],
   };
   const priceGroups = new Map();
@@ -230,6 +230,7 @@ function analyzeLive(input = {}) {
     const quoteObservedAt = finite(o.observedAt);
     const quoteAge = quoteObservedAt === null ? Infinity : Math.max(0, now - quoteObservedAt);
     const noVigKey = o.market === 'TEAM_OU' ? String(o.market) + '|' + String(o.selection).split('_')[0] + '|' + line + '|' + (String(o.selection).split('_')[1] || 'over') : String(o.market) + '|' + line + '|' + String(o.selection);
+    const hasComparableMarketPrices = noVig.has(noVigKey);
     const implied = noVig.get(noVigKey) ?? rawImplied;
     const edge = p - implied;
     const ev = p * odds - 1;
@@ -238,6 +239,7 @@ function analyzeLive(input = {}) {
     if (input.baselineManual === true) reasons.push('No existe un pronóstico prepartido verificado para este encuentro.');
     if (qualityScore < 65) reasons.push('Calidad de datos inferior a 65/100.');
     if (timestampInvalid) reasons.push('La marca de tiempo de los datos está en el futuro.');
+    if (!hasComparableMarketPrices) reasons.push('Faltan todas las selecciones de este mercado para retirar el margen de la casa.');
     if (quoteObservedAt === null) reasons.push('La cuota no tiene marca de tiempo verificable.');
     else if (quoteObservedAt > now + 5) reasons.push('La marca de tiempo de la cuota está en el futuro.');
     else if (quoteAge > 120) reasons.push('La cuota tiene más de 120 segundos.');
