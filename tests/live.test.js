@@ -19,7 +19,7 @@ function healthyInput(overrides = {}) {
     stats: {
       available: true, homeXg: 1.25, awayXg: 0.30, homeSot: 5, awaySot: 2,
       homeShots: 12, awayShots: 6, homeCorners: 6, awayCorners: 2,
-      homePossession: 61, awayPossession: 39, homeRed: 0, awayRed: 0,
+      homePossession: 61, awayPossession: 39, homeYellow: 1, awayYellow: 2, homeRed: 0, awayRed: 0,
     },
     incidents: [{ type: 'goal', minute: 38, side: 'home', player: 'Forward' }],
     observedAt: Math.floor(Date.now() / 1000),
@@ -189,4 +189,23 @@ test('LIVE: a manual goal baseline can inform a forecast but cannot create a bet
   }));
   assert.ok(r.entries.every((e) => e.status === 'NO_ENTRY'));
   assert.ok(r.noEntryReasons.some((x) => /Sin modelo prepartido/i.test(x)));
+});
+
+
+test('LIVE: complete 1X2 and over-under prices are normalized without bookmaker margin', () => {
+  const r = analyzeLive(healthyInput({
+    odds: [
+      { market: '1X2', selection: '1', odds: 2.0 },
+      { market: '1X2', selection: 'X', odds: 4.0 },
+      { market: '1X2', selection: '2', odds: 4.0 },
+      { market: 'OU', selection: 'over', line: 2.5, odds: 1.8 },
+      { market: 'OU', selection: 'under', line: 2.5, odds: 2.1 },
+    ],
+  }));
+  const oneXTwo = r.entries.filter((x) => x.market === '1X2');
+  const ou = r.entries.filter((x) => x.market === 'OU' && x.line === 2.5);
+  assert.equal(oneXTwo.length, 3);
+  assert.ok(Math.abs(oneXTwo.reduce((s, x) => s + x.impliedProbability, 0) - 1) < 1e-9);
+  assert.equal(ou.length, 2);
+  assert.ok(Math.abs(ou.reduce((s, x) => s + x.impliedProbability, 0) - 1) < 1e-9);
 });
