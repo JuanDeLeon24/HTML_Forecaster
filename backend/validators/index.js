@@ -32,8 +32,11 @@ function validateMatch(m) {
   if (m.tournament && (!m.tournament.id || !m.tournament.name)) e.push('torneo incompleto');
   if (m.status === 'finished') {
     if (!isGoal(m.homeGoals) || !isGoal(m.awayGoals)) e.push(`resultado inválido en partido terminado: ${m.homeGoals}-${m.awayGoals}`);
+  } else if (m.status === 'inprogress') {
+    if (m.homeGoals != null && !isGoal(m.homeGoals)) e.push(`marcador LIVE local inválido: ${m.homeGoals}`);
+    if (m.awayGoals != null && !isGoal(m.awayGoals)) e.push(`marcador LIVE visitante inválido: ${m.awayGoals}`);
   } else if ((m.homeGoals ?? null) !== null || (m.awayGoals ?? null) !== null) {
-    e.push('partido no terminado con marcador final');
+    e.push('partido no iniciado/finalizado con marcador incompatible');
   }
   return e;
 }
