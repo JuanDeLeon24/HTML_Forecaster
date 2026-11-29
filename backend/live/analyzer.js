@@ -135,8 +135,10 @@ function analyzeLive(input = {}) {
   const now = Math.floor(Date.now() / 1000);
   const observedAt = finite(input.observedAt) ?? now;
   const age = Math.max(0, now - observedAt);
+  const timestampInvalid = observedAt > now + 5;
   const statCount = ['homeXg','awayXg','homeShots','awayShots','homeSot','awaySot','homeCorners','awayCorners','homePossession','awayPossession'].filter((k) => stats[k] !== null).length;
   let qualityScore = 20;
+  if (timestampInvalid) qualityScore = 0;
   if (age <= 45) qualityScore += 25; else if (age <= 90) qualityScore += 18; else if (age <= 180) qualityScore += 10; else if (age <= 300) qualityScore += 4;
   qualityScore += Math.round(Math.min(25, statCount * 2.5));
   if (stats.homeXg !== null && stats.awayXg !== null) qualityScore += 10;
@@ -161,6 +163,7 @@ function analyzeLive(input = {}) {
     const kelly = clamp((p * odds - 1) / (odds - 1), 0, 1);
     const reasons = [];
     if (qualityScore < 65) reasons.push('Calidad de datos inferior a 65/100.');
+    if (timestampInvalid) reasons.push('La marca de tiempo de los datos está en el futuro.');
     if (age > 120) reasons.push('Datos en vivo desactualizados (más de 120 segundos).');
     if (minute >= 85) reasons.push('Ventana de tiempo restante demasiado corta.');
     if (edge < 0.04) reasons.push('Ventaja estimada inferior a 4 puntos porcentuales.');
@@ -172,6 +175,7 @@ function analyzeLive(input = {}) {
 
   const noEntryReasons = [];
   if (qualityScore < 65) noEntryReasons.push('Calidad de datos insuficiente.');
+  if (timestampInvalid) noEntryReasons.push('La marca de tiempo de los datos está en el futuro.');
   if (age > 120) noEntryReasons.push('Datos en vivo desactualizados (más de 120 segundos).');
   if (minute >= 85) noEntryReasons.push('Minuto demasiado avanzado para emitir una señal.');
   if (!oddsRows.length) noEntryReasons.push('Añade cuotas actuales verificadas para calcular valor esperado.');
