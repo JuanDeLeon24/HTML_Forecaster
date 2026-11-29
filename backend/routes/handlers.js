@@ -207,8 +207,16 @@ const routes = [
       const repos = services.getRepos();
       const match = repos.getMatch(input.matchId);
       if (!match) throw new ApiError(404, 'Partido no encontrado');
-      const forecast = repos.latestForecast(input.matchId);
-      if (!input.baselineLambdas && forecast?.output?.lambdas) input.baselineLambdas = forecast.output.lambdas;
+      const forecast = repos.latestForecast(input.matchId) || services.forecastLiveBaseline(input.matchId);
+      if (forecast?.output?.lambdas) {
+        input.baselineLambdas = forecast.output.lambdas;
+        input.baselineManual = false;
+      } else {
+        input.baselineManual = true;
+      }
+      if (forecast?.output?.corners?.expected != null || forecast?.output?.cards?.expected != null) {
+        input.baselineCounts = { corners: forecast.output.corners?.expected ?? null, cards: forecast.output.cards?.expected ?? null };
+      }
       if (input.minute === undefined) throw new ApiError(400, 'Indica el minuto actual del encuentro');
       if (input.homeGoals === undefined) input.homeGoals = match.home_goals;
       if (input.awayGoals === undefined) input.awayGoals = match.away_goals;
