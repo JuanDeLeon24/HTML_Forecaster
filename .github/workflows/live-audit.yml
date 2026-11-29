@@ -2,7 +2,7 @@ name: LIVE audit regression
 on:
   pull_request:
   push:
-    branches: [fix/live-audit-v061]
+    branches: [fix/live-audit-v061, unificacion-v0.6]
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -16,3 +16,11 @@ jobs:
       - run: npm test
       - run: npm run build:standalone
       - run: node --check frontend/assets/live.js
+      - name: Dependency audit (report only)
+        run: npm audit --audit-level=high --omit=dev
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HTML_Forecaster-validated
+          path: dist/HTML_Forecaster.html
+          if-no-files-found: error
