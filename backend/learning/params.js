@@ -15,7 +15,7 @@ function getModelParams(repos, tournamentId = null) {
   if (!ens) {
     ens = repos.getParam('ensemble_weights');
   }
-  if (ens) { p.ensemble = ens.value; learned.ensemble = { sampleSize: ens.sampleSize, updatedAt: ens.updatedAt, tournamentId: ens.tournamentId || 'global' }; }
+  if (ens && ens.value && Object.values(ens.value).every(v=>Number.isFinite(v)&&v>=0) && Object.values(ens.value).some(v=>v>0)) { p.ensemble = {...ens.value}; learned.ensemble = { sampleSize: ens.sampleSize, updatedAt: ens.updatedAt, tournamentId: tournamentId && repos.getParam(`ensemble_weights:${tournamentId}`) ? tournamentId : 'global' }; }
   const rho = repos.getParam('dixon_coles_rho');
   if (rho) { p.dixonColesRho = rho.value; learned.dixonColesRho = { sampleSize: rho.sampleSize, updatedAt: rho.updatedAt }; }
   const logisticModel = repos.getParam('logistic_model');
