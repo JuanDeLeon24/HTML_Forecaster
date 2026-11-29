@@ -21,6 +21,12 @@ const COLUMNS = [
 ];
 
 const TABLES = [
+  `CREATE TABLE IF NOT EXISTS live_final_observations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, match_id TEXT NOT NULL REFERENCES matches(id),
+    observed_at INTEGER NOT NULL, home_goals INTEGER NOT NULL CHECK(home_goals>=0),
+    away_goals INTEGER NOT NULL CHECK(away_goals>=0), provider TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_live_final_match ON live_final_observations(match_id,observed_at)`,
   `CREATE TABLE IF NOT EXISTS historical_odds (
      match_id TEXT NOT NULL REFERENCES matches(id), market TEXT NOT NULL, selection TEXT NOT NULL,
      line REAL NOT NULL, source TEXT NOT NULL, phase TEXT NOT NULL CHECK(phase IN ('historical_opening','historical_closing')),
