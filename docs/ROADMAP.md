@@ -8,7 +8,7 @@
 | v1.0 | Poisson + Dixon-Coles, Elo, ranking por confianza y valor, métricas, calibración (medición) | ✅ base implementada |
 | v2.0 | Autoevaluación y ajuste automático de pesos | ✅ ensamble y ρ · ⏳ ML |
 
-## Pendiente
+## LIVE INTELLIGENCE (implementación inicial)\n- ✅ Lectura de encuentros en curso y normalización del marcador/minuto.\n- ✅ Probabilidades Poisson residuales condicionadas a marcador y tiempo; ajustes limitados por xG, tiros a puerta, posesión y expulsiones.\n- ✅ Comparación con cuotas manuales, filtro de frescura, margen 1X2 sin vig y registro/liquidación manual en modo papel.\n- ⏳ Recolector live persistente, histórico de snapshots y backtesting walk-forward por minuto/mercado.\n- ⏳ Calibración empírica de probabilidades live por liga, minuto, marcador y mercado.\n\n## Pendiente
 
 **Modelado**
 - Ajustar las fuerzas por calidad del rival (regresión Poisson / Dixon-Coles completo por MV con decaimiento temporal).
