@@ -36,6 +36,14 @@ if (require.main === module) {
   app.listen(config.port, config.host, () => {
     log.info(`HTML_FORECASTER escuchando en http://${config.host}:${config.port} (zona ${config.timezone}, proveedor ${config.provider})`);
     if (config.scheduler.enabled) startScheduler();
+    if(process.env.LIVE_MONITOR_ENABLED==='1'){
+      const {createMonitor}=require('./collectors/liveMonitor');
+      const services=require('./services'),{getProvider}=require('./providers');
+      const number=(v,def,lo,hi)=>Math.max(lo,Math.min(hi,Number.parseInt(v,10)||def));
+      const tick=createMonitor({provider:getProvider(),repos:services.getRepos(),maxCapturesPerDay:number(process.env.LIVE_MONITOR_DAILY_CAP,20,1,5000),maxPerTick:number(process.env.LIVE_MONITOR_BATCH,2,1,10)});
+      const run=()=>tick().then(r=>{if(r.attempted)log.info('Monitor LIVE',r);}).catch(e=>log.warn('Monitor LIVE: '+e.message));
+      run();setInterval(run,number(process.env.LIVE_MONITOR_INTERVAL_SEC,120,60,3600)*1000);
+    }
   });
 }
 
