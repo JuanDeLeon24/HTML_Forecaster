@@ -31,6 +31,13 @@ function mapEvent(e) {
   const ut = e.tournament?.uniqueTournament;
   const status = STATUS[e.status?.type] ?? 'unknown';
   const finished = status === 'finished';
+  const description = String(e.status?.description ?? '').toLowerCase();
+  const period = /half time|halftime/.test(description) ? 'HT' : /2nd half|second half/.test(description) ? '2H' : /1st half|first half/.test(description) ? '1H' : null;
+  const elapsed = e.status?.elapsed;
+  const periodStart = e.time?.currentPeriodStartTimestamp;
+  const estimated = !Number.isFinite(elapsed) && period !== 'HT';
+  const minute = period === 'HT' ? 45 : Number.isFinite(elapsed) ? elapsed :
+    period && Number.isFinite(periodStart) ? (period === '2H' ? 45 : 0) + Math.max(0, Math.floor((Date.now()/1000-periodStart)/60)) : null;
   return {
     id: ids.event(e.id),
     provider: P,
@@ -41,10 +48,11 @@ function mapEvent(e) {
     round: e.roundInfo?.round != null ? String(e.roundInfo.round) : null,
     startTime: e.startTimestamp,
     status,
+    liveMinute: status === 'inprogress' ? minute : null, livePeriod: period, minuteEstimated: estimated,
     home: mapTeam(e.homeTeam),
     away: mapTeam(e.awayTeam),
-    homeGoals: finished ? regulationScore(e.homeScore) : null,
-    awayGoals: finished ? regulationScore(e.awayScore) : null,
+    homeGoals: finished ? regulationScore(e.homeScore) : status === 'inprogress' ? e.homeScore?.current ?? null : null,
+    awayGoals: finished ? regulationScore(e.awayScore) : status === 'inprogress' ? e.awayScore?.current ?? null : null,
     homeGoalsHt: finished && Number.isFinite(e.homeScore?.period1) ? e.homeScore.period1 : null,
     awayGoalsHt: finished && Number.isFinite(e.awayScore?.period1) ? e.awayScore.period1 : null,
   };
@@ -79,7 +87,7 @@ function mapStatistics(json) {
   }
   // Sofascore omite "Red cards" cuando no hubo expulsiones: en ese caso son 0, no desconocido
   if (out.homeYellow !== undefined && out.homeRed === undefined) { out.homeRed = 0; out.awayRed = 0; }
-  if (out.homeCorners === undefined && out.homeYellow === undefined) out.available = false;
+  if (!Object.keys(out).some(k => k !== 'available' && Number.isFinite(out[k]))) out.available = false;
   return out;
 }
 
