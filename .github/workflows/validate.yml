@@ -1,0 +1,32 @@
+name: Validate Forecaster
+
+on:
+  push:
+    branches:
+      - main
+      - master
+      - claude/clever-meitner-8ir4tc
+      - feature/live-intelligence
+  pull_request:
+    branches:
+      - main
+      - master
+      - claude/clever-meitner-8ir4tc
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run tests
+        run: npm test
+      - name: Build standalone HTML
+        run: npm run build:standalone
