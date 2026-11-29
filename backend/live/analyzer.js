@@ -150,7 +150,8 @@ function analyzeLive(input = {}) {
     const elapsed = clamp(minuteNow, 0, 90) / 90;
     const expectedSoFar = Math.max(0.25, baselineExpected * elapsed);
     const observedPace = observed / expectedSoFar;
-    const shrinkPace = clamp(1 + 0.35 * (observedPace - 1), 0.70, 1.35);
+    const paceWeight = 0.35 * clamp(minuteNow / 30, 0, 1);
+    const shrinkPace = clamp(1 + paceWeight * (observedPace - 1), 0.70, 1.35);
     const remainingMean = Math.max(0.01, baselineExpected * remainingFraction * shrinkPace);
     const distribution = poisson(remainingMean, 30);
     const result = {};
@@ -187,17 +188,35 @@ function analyzeLive(input = {}) {
   qualityScore = timestampInvalid ? 0 : clamp(qualityScore, 0, 100);
 
   const oddsRows = Array.isArray(input.odds) ? input.odds : [];
-  const oneXTwo = oddsRows.filter((o) => o.market === '1X2' && ['1','X','2'].includes(String(o.selection)) && finite(o.odds) > 1);
-  const oneXTwoSelections = new Set(oneXTwo.map((o) => String(o.selection)));
-  const oneXTwoOverround = oneXTwo.reduce((s, o) => s + 1 / Number(o.odds), 0);
-  const hasComplete1X2 = oneXTwoSelections.size === 3 && oneXTwoOverround > 0;
+  const noVig = new Map();
+  const outcomeSets = {
+    '1X2': ['1','X','2'], NEXT_GOAL: ['1','X','2'], BTTS: ['yes','no'],
+    OU: ['over','under'], CORNERS: ['over','under'], CARDS: ['over','under'],
+  };
+  const priceGroups = new Map();
+  for (const o of oddsRows) {
+    const market = String(o.market), selection = String(o.selection), line = finite(o.line) ?? 0;
+    const outcomes = outcomeSets[market];
+    const odds = finite(o.odds);
+    if (!outcomes || !outcomes.includes(selection) || odds === null || odds <= 1) continue;
+    const key = market + '|' + line;
+    if (!priceGroups.has(key)) priceGroups.set(key, []);
+    priceGroups.get(key).push({ selection, odds });
+  }
+  for (const [key, rows] of priceGroups) {
+    const market = key.split('|')[0], required = outcomeSets[market];
+    const bySelection = new Map(rows.map((r) => [r.selection, r.odds]));
+    if (!required.every((s) => bySelection.has(s))) continue;
+    const overround = required.reduce((total, s) => total + 1 / bySelection.get(s), 0);
+    for (const selection of required) noVig.set(key + '|' + selection, (1 / bySelection.get(selection)) / overround);
+  }
   const entries = oddsRows.map((o) => {
     const odds = finite(o.odds);
     const line = finite(o.line) ?? 0;
     const p = getProbability(probabilities, String(o.market), String(o.selection), line);
     if (!Number.isFinite(odds) || odds <= 1 || p === null || p <= 0 || p >= 1) return null;
     const rawImplied = 1 / odds;
-    const implied = o.market === '1X2' && hasComplete1X2 ? rawImplied / oneXTwoOverround : rawImplied;
+    const implied = noVig.get(String(o.market) + '|' + line + '|' + String(o.selection)) ?? rawImplied;
     const edge = p - implied;
     const ev = p * odds - 1;
     const kelly = clamp((p * odds - 1) / (odds - 1), 0, 1);
