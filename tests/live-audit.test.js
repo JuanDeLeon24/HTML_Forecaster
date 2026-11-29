@@ -77,3 +77,13 @@ test('LIVE integration: fresh state, genuine baseline, quote required, duplicate
   assert.ok(repos.liveBetHistory()[0].provenance==='manual_unverified');
   db.close();
 });
+
+test('LIVE lab measures completed matches, deduplicates by time band and never claims calibration',()=>{
+  const {report}=require('../backend/validation/liveLab');
+  const live=analyzeLive(base,stats,[],forecast);
+  const payload={match:base,live};
+  const rows=[{id:1,match_id:'a',captured_at:100,final_home:2,final_away:0,payload},{id:2,match_id:'a',captured_at:101,final_home:2,final_away:0,payload}];
+  const r=report(rows);assert.equal(r.status,'provisional');assert.equal(r.results[0].n,1);
+  assert.ok(Number.isFinite(r.results[0].brier));assert.ok(Number.isFinite(r.results[0].logLoss));assert.equal(r.calibratedLive,false);
+  assert.equal(report([]).status,'insufficient');
+});
