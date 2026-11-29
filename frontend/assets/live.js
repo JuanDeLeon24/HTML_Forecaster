@@ -2,7 +2,7 @@
 HF.pages.live = function(root) {
   const $ = id=>root.querySelector('#'+id), esc=HF.esc;
   const state={date:HF.param('date')||HF.today(),matches:[],busy:false,closed:false,request:0,offset:0,modal:null,timer:null};
-  root.innerHTML='<section class="flex flex-wrap items-end gap-3"><div><h1 class="text-xl font-bold">LIVE Intelligence · Laboratorio</h1><p class="muted text-sm">Estimaciones no calibradas; registro en papel. No se ejecutan apuestas.</p></div><div class="ml-auto flex gap-2"><input type="date" id="live-date"><select id="live-interval"><option value="30">30 s</option><option value="60">60 s</option><option value="120">120 s</option></select><button class="btn btn-ghost" id="live-refresh">Actualizar</button></div></section><div id="live-status" role="status" class="muted text-xs"></div><section class="panel" id="live-body"></section><section class="panel mt-4"><h2>Historial de observaciones virtuales</h2><div id="live-history" class="scroll-x"></div><button class="btn btn-ghost" id="live-prev">Anterior</button> <button class="btn btn-ghost" id="live-next">Siguiente</button></section><dialog id="live-dialog"><form id="live-form" class="panel space-y-3"><h2>Registrar observación experimental</h2><p id="live-context"></p><label>Mercado<select id="live-leg" required></select></label><p id="live-prob" class="muted"></p><label>Cuota decimal observada<input id="live-odds" type="number" min="1.001" max="1000" step="any" required></label><label>Fuente declarada<input id="live-source" type="text" maxlength="80" required></label><label>Unidades virtuales (0,01–1)<input id="live-stake" type="number" min="0.01" max="1" step="0.01" value="0.01" required></label><label><input id="live-confirm" type="checkbox" required> Confirmo que observé esta cuota para este marcador y periodo. No está verificada por el proveedor.</label><p id="live-expiry" class="muted"></p><p role="alert" id="live-error"></p><button class="btn" type="submit" id="live-submit">Registrar en papel</button> <button type="button" class="btn btn-ghost" id="live-cancel">Cancelar</button></form></dialog>';
+  root.innerHTML='<section class="flex flex-wrap items-end gap-3"><div><h1 class="text-xl font-bold">LIVE Intelligence · Laboratorio</h1><p class="muted text-sm">Estimaciones no calibradas; registro en papel. No se ejecutan apuestas.</p></div><div class="ml-auto flex gap-2"><input type="date" id="live-date"><select id="live-interval"><option value="30">30 s</option><option value="60">60 s</option><option value="120">120 s</option></select><button class="btn btn-ghost" id="live-refresh">Actualizar</button></div></section><div id="live-status" role="status" class="muted text-xs"></div><section class="panel" id="live-body"></section><section class="panel mt-4"><h2>Laboratorio LIVE · resultados provisionales</h2><div id="live-lab" class="scroll-x"></div><button class="btn btn-ghost" id="live-lab-refresh">Actualizar métricas</button></section><section class="panel mt-4"><h2>Historial de observaciones virtuales</h2><div id="live-history" class="scroll-x"></div><button class="btn btn-ghost" id="live-prev">Anterior</button> <button class="btn btn-ghost" id="live-next">Siguiente</button></section><dialog id="live-dialog"><form id="live-form" class="panel space-y-3"><h2>Registrar observación experimental</h2><p id="live-context"></p><label>Mercado<select id="live-leg" required></select></label><p id="live-prob" class="muted"></p><label>Cuota decimal observada<input id="live-odds" type="number" min="1.001" max="1000" step="any" required></label><label>Fuente declarada<input id="live-source" type="text" maxlength="80" required></label><label>Unidades virtuales (0,01–1)<input id="live-stake" type="number" min="0.01" max="1" step="0.01" value="0.01" required></label><label><input id="live-confirm" type="checkbox" required> Confirmo que observé esta cuota para este marcador y periodo. No está verificada por el proveedor.</label><p id="live-expiry" class="muted"></p><p role="alert" id="live-error"></p><button class="btn" type="submit" id="live-submit">Registrar en papel</button> <button type="button" class="btn btn-ghost" id="live-cancel">Cancelar</button></form></dialog>';
   $('live-date').value=state.date;
   const fmt=p=>Number.isFinite(p)?HF.pct(p):'—';
   function closeModal(){state.modal=null;if($('live-dialog').open)$('live-dialog').close();}
@@ -50,6 +50,13 @@ HF.pages.live = function(root) {
     }catch(e){if(!state.closed&&state.modal===m)$('live-error').textContent=e.message;}
     finally{if(!state.closed)$('live-submit').disabled=false;}
   };
+  async function loadLab(){
+    try{
+      const r=await HF.api('/live-lab');
+      if(state.closed)return;
+      $('live-lab').innerHTML=r.results.length?'<table class="t"><thead><tr><th>Modelo</th><th>Minutos</th><th>Partidos</th><th>Brier</th><th>Log loss</th><th>Acierto</th></tr></thead><tbody>'+r.results.map(x=>'<tr><td>'+esc(x.model)+'</td><td>'+x.fromMinute+'–'+x.toMinute+'</td><td>'+x.n+'</td><td>'+HF.n(x.brier)+'</td><td>'+HF.n(x.logLoss)+'</td><td>'+fmt(x.accuracy)+'</td></tr>').join('')+'</tbody></table><p class="muted">Evaluación observacional, no calibración ni backtest walk-forward.</p>':'<p class="muted">Sin suficientes partidos finalizados con capturas válidas.</p>';
+    }catch(e){if(!state.closed)$('live-lab').textContent=e.message;}
+  }
   async function loadHistory(){
     const offset=state.offset;
     try{
@@ -79,5 +86,6 @@ HF.pages.live = function(root) {
   $('live-prev').onclick=()=>{state.offset=Math.max(0,state.offset-50);loadHistory();};
   $('live-next').onclick=()=>{state.offset+=50;loadHistory();};
   HF.onLeave=()=>{state.closed=true;clearInterval(state.timer);clearInterval(expiry);};
-  resetTimer();load();loadHistory();
+  $('live-lab-refresh').onclick=loadLab;
+  resetTimer();load();loadHistory();loadLab();
 };
