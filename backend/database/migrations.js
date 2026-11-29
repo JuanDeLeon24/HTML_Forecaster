@@ -21,6 +21,12 @@ const COLUMNS = [
 ];
 
 const TABLES = [
+  `CREATE TABLE IF NOT EXISTS historical_odds (
+     match_id TEXT NOT NULL REFERENCES matches(id), market TEXT NOT NULL, selection TEXT NOT NULL,
+     line REAL NOT NULL, source TEXT NOT NULL, phase TEXT NOT NULL CHECK(phase IN ('historical_opening','historical_closing')),
+     decimal_odds REAL NOT NULL CHECK(decimal_odds>1 AND decimal_odds<=1000), imported_at INTEGER NOT NULL,
+     PRIMARY KEY(match_id,market,selection,line,source,phase)
+  )`,
   `CREATE TABLE IF NOT EXISTS live_snapshots (
     id INTEGER PRIMARY KEY AUTOINCREMENT, match_id TEXT NOT NULL REFERENCES matches(id),
     captured_at INTEGER NOT NULL, forecast_id INTEGER, payload_json TEXT NOT NULL
