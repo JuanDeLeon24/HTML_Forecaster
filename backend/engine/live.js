@@ -34,7 +34,7 @@ function analyzeLive(match, stats, incidents, forecastOutput = null, now = Math.
   const corners=totalCount(stats,'corners'), yellows=totalCount(stats,'yellow'), reds=totalCount(stats,'red');
   const cards=yellows===null || reds===null ? null : yellows+reds;
   const out={minute,score: count(hg)&&count(ag)?hg+'-'+ag:'—',corners,cards,probabilities:null,signals:[],basis:null,calibratedLive:false,modelVersion:'LIVE-v2-experimental',minuteEstimated:match.minuteEstimated!==false};
-  if (minute===null || !count(hg)||!count(ag)||forecastOutput?.status!=='ok' ||
+  if (minute===null || !count(hg)||!count(ag)||hg>30||ag>30||forecastOutput?.status!=='ok' ||
       !finite(forecastOutput.lambdas?.home)||!finite(forecastOutput.lambdas?.away)||
       forecastOutput.lambdas.home<=0||forecastOutput.lambdas.away<=0||
       forecastOutput.lambdas.home>10||forecastOutput.lambdas.away>10) {
@@ -91,7 +91,7 @@ function analyzeLive(match, stats, incidents, forecastOutput = null, now = Math.
 }
 const selections={'1X2':['1','X','2'],DC:['1X','X2','12'],OU:['over','under'],BTTS:['yes','no'],TEAM_OU:['home','away'],CORNERS:['over','under'],CARDS:['over','under']};
 function validLeg(l) {
-  return !!l && (selections[l.market]||[]).includes(l.selection) && finite(l.line) &&
+  return !!l && Object.hasOwn(selections,l.market) && selections[l.market].includes(l.selection) && finite(l.line) &&
     (['1X2','DC','BTTS'].includes(l.market)?l.line===0:l.line>=.5&&l.line<=80.5&&l.line%1===.5);
 }
 function liveProbability(live,leg){
