@@ -202,6 +202,7 @@ function analyzeLive(input = {}) {
     const ev = p * odds - 1;
     const kelly = clamp((p * odds - 1) / (odds - 1), 0, 1);
     const reasons = [];
+    if (input.baselineManual === true) reasons.push('No existe un pronóstico prepartido verificado para este encuentro.');
     if (qualityScore < 65) reasons.push('Calidad de datos inferior a 65/100.');
     if (timestampInvalid) reasons.push('La marca de tiempo de los datos está en el futuro.');
     if (age > 120) reasons.push('Datos en vivo desactualizados (más de 120 segundos).');
@@ -214,6 +215,7 @@ function analyzeLive(input = {}) {
   }).filter(Boolean).sort((a, b) => b.expectedValue - a.expectedValue);
 
   const noEntryReasons = [];
+  if (input.baselineManual === true) noEntryReasons.push('Sin modelo prepartido verificado: no se habilitan candidatas.');
   if (qualityScore < 65) noEntryReasons.push('Calidad de datos insuficiente.');
   if (timestampInvalid) noEntryReasons.push('La marca de tiempo de los datos está en el futuro.');
   if (age > 120) noEntryReasons.push('Datos en vivo desactualizados (más de 120 segundos).');
