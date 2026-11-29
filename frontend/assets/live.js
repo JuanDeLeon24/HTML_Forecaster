@@ -87,11 +87,7 @@ HF.pages.live = function(root) {
       if (d.baselineCounts.corners != null && (!$('live-base-corners').value || $('live-base-corners').dataset.auto === 'true')) { $('live-base-corners').value = d.baselineCounts.corners; $('live-base-corners').dataset.auto = 'true'; }
       if (d.baselineCounts.cards != null && (!$('live-base-cards').value || $('live-base-cards').dataset.auto === 'true')) { $('live-base-cards').value = d.baselineCounts.cards; $('live-base-cards').dataset.auto = 'true'; }
     }
-    if (Array.isArray(d.liveOdds)) {
-      var oddsMap = { '1X2|1|0':'odd-1', '1X2|X|0':'odd-X', '1X2|2|0':'odd-2', 'OU|over|2.5':'odd-over', 'OU|under|2.5':'odd-under', 'BTTS|yes|0':'odd-btts', 'BTTS|no|0':'odd-btts-no', 'NEXT_GOAL|1|0':'odd-next-1', 'NEXT_GOAL|2|0':'odd-next-2', 'NEXT_GOAL|X|0':'odd-next-X', 'DC|1X|0':'odd-1X', 'DC|X2|0':'odd-X2', 'DC|12|0':'odd-12', 'TEAM_OU|home|0.5':'odd-team-home', 'TEAM_OU|away|0.5':'odd-team-away', 'CORNERS|over|8.5':'odd-corners', 'CORNERS|under|8.5':'odd-corners-under', 'CARDS|over|3.5':'odd-cards', 'CARDS|under|3.5':'odd-cards-under' };
-      d.liveOdds.forEach(function(o) { var id = oddsMap[o.market + '|' + o.selection + '|' + Number(o.line || 0)]; if (id && o.odds > 1 && !$(id).dataset.manual) { $(id).value = o.odds; $(id).dataset.oddsAt = String(d.oddsFetchedAt || d.fetchedAt); } });
-    }
-    $('live-freshness').textContent = 'Datos recibidos ' + HF.dateTime(d.fetchedAt) + (m.minuteEstimated ? ' · minuto aproximado' : ' · minuto del proveedor') + (d.liveOdds && d.liveOdds.length ? ' · ' + d.liveOdds.length + ' cuotas del proveedor: verifica que sean de mercado en vivo' : ' · sin cuotas del proveedor; introduce precios en vivo verificados');
+    $('live-freshness').textContent = 'Datos recibidos ' + HF.dateTime(d.fetchedAt) + (m.minuteEstimated ? ' · minuto aproximado' : ' · minuto del proveedor') + (d.liveOdds && d.liveOdds.length ? ' · proveedor entregó ' + d.liveOdds.length + ' cuotas de referencia; ingresa y confirma el precio IN-PLAY actual' : ' · no hay cuotas IN-PLAY confirmadas; ingrésalas manualmente');
   }
 
   async function fetchDetail() {
