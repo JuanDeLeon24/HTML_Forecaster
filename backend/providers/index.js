@@ -9,12 +9,16 @@ const config = require('../config');
 const { SofascoreProvider } = require('./sofascore/client');
 const { FootballDataProvider } = require('./footballData/client');
 const { ApiFootballProvider } = require('./apiFootball/client');
+const { FootballDataCoUkProvider } = require('./footballDataCoUk/client');
+const { TheSportsDbProvider } = require('./thesportsdb/client');
 const { FailoverProvider } = require('./fallback');
 
 const registry = {
   sofascore: () => new SofascoreProvider(),
   'football-data': () => new FootballDataProvider(),
+  'football-data-co-uk': () => new FootballDataCoUkProvider(),
   'api-football': () => new ApiFootballProvider(),
+  thesportsdb: () => new TheSportsDbProvider(),
 };
 
 let current = null;

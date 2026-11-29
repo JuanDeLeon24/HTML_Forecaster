@@ -45,6 +45,18 @@ const config = {
     leagues: list(process.env.API_FOOTBALL_LEAGUES || '39,40,140,78,135,61,2,3,848').map(Number),
     minIntervalMs: int(process.env.API_FOOTBALL_INTERVAL_MS, 6500),
   },
+  // football-data.co.uk (datos gratuitos, sin API key: históricos, resultados y cuotas de apertura/cierre)
+  footballDataCoUk: {
+    baseUrl: process.env.FOOTBALL_DATA_CO_UK_BASE_URL || 'https://www.football-data.co.uk/mmz4281',
+    enabled: process.env.FOOTBALL_DATA_CO_UK_ENABLED === '1',
+    leagues: list(process.env.FOOTBALL_DATA_CO_UK_LEAGUES || 'E0,SP1,D1,I1,F1,N1,P1').map(String),
+  },
+  // TheSportsDB (API gratuita con registro: NBA, NFL y otros deportes americanos)
+  thesportsdb: {
+    enabled: process.env.THE_SPORTS_DB_ENABLED === '1',
+    baseUrl: process.env.THE_SPORTS_DB_BASE_URL || 'https://www.thesportsdb.com/api/v1/json/3',
+    apiKey: process.env.THE_SPORTS_DB_API_KEY || null,
+  },
   whatsapp: {
     enabled: process.env.WHATSAPP_ENABLED === '1',
     autoSend: process.env.WHATSAPP_AUTO === '1',
