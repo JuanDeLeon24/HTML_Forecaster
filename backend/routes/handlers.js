@@ -8,7 +8,7 @@ const config = require('../config');
 const services = require('../services');
 const jobs = require('../lib/jobs');
 const { getProvider } = require('../providers');
-const { refreshLive, captureOne, settleFinished } = require('../collectors/live');
+const { refreshLive, captureOne, settleFinished, finalStats } = require('../collectors/live');
 const { validLeg, liveProbability } = require('../engine/live');
 const { evaluateValue } = require('../engine/valueBets');
 const { marginal } = require('../engine/combinations');
@@ -189,8 +189,8 @@ const routes = [
     const implied=1/b.odds, stake=b.stake;
     const [dayStart,dayEnd]=services.dayRange(today());
     const result=repos.tx(()=>{
-      const open=repos.openLiveBetsAll();
-      const day=repos.liveBetsBetween(dayStart,dayEnd);
+      const open=repos.observedOpenLiveBets();
+      const day=repos.liveBetsBetween(dayStart,dayEnd).filter(x=>repos.isObservedLiveBet(x.id));
       if(open.some(x=>x.match_id===b.matchId)||day.some(x=>x.match_id===b.matchId&&x.market===leg.market&&x.selection===leg.selection&&x.line===leg.line))throw new ApiError(422,'Ya existe una observación virtual para este partido');
       if(open.reduce((sum,x)=>sum+x.stake,0)+stake>5||day.reduce((sum,x)=>sum+x.stake,0)+stake>5)throw new ApiError(422,'Límite de exposición virtual alcanzado');
       const insert=repos.saveLiveBet({matchId:b.matchId,...leg,odds:b.odds,liveOdds:b.odds,modelProbability:p,impliedProbability:implied,edgePercent:p-implied,expectedValue:p*b.odds-1,kellyFraction:0,stake,confidenceScore:0,minute:fresh.live.minute,homeGoalsAtBet:m.home_goals,awayGoalsAtBet:m.away_goals});
@@ -200,6 +200,7 @@ const routes = [
     });
     return {status:201,body:{betId:result,mode:'paper',provenance:'manual_unverified',calibratedLive:false,message:'Observación simulada registrada. No se realizó ninguna apuesta.'}};
   }],
+  ['GET','/live-lab',({query})=>require('../validation/liveLab').report(services.getRepos().liveEvaluationRows(Math.min(10000,Math.max(1,Number.parseInt(query.limit,10)||5000))))],
   ['GET', '/live-bets', ({query})=>{
     const limit=Math.max(1,Math.min(100,Number.parseInt(query.limit,10)||50)),offset=Math.max(0,Math.min(100000,Number.parseInt(query.offset,10)||0));
     return {bets:services.getRepos().liveBetHistory(limit,offset,query.matchId||null),limit,offset,mode:'paper'};
@@ -207,10 +208,11 @@ const routes = [
   ['POST','/live-bet/:id/settle',async({params})=>{
     const repos=services.getRepos(), bet=repos.getLiveBet(Number(params.id));
     if(!bet)throw new ApiError(404,'Observación no encontrada');
+    if(!repos.isObservedLiveBet(bet.id))throw new ApiError(422,'Registro legado sin procedencia verificable; excluido de la evaluación');
     if(bet.outcome!==null)throw new ApiError(422,'Observación ya liquidada');
     const m=await getProvider().getMatch(bet.match_id).catch(()=>null);
     if(!m||m.id!==bet.match_id||m.status!=='finished'||!repos.upsertMatch(m))throw new ApiError(422,'Resultado final no confirmado');
-    settleFinished(repos,m,null);
+    settleFinished(repos,m,await finalStats(getProvider(),m));
     const result=repos.getLiveBet(bet.id);
     if(result.outcome===null)throw new ApiError(422,'No hay datos o reglas de mercado suficientes para liquidación automática');
     return {ok:true,betId:bet.id,outcome:result.outcome,profit:result.profit,mode:'paper'};
