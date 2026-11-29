@@ -18,7 +18,9 @@ HF.pages.live = function(root) {
     '<label class="text-xs muted">Goles visitante<input class="w-full mt-1" type="number" id="live-away-goals" min="0"></label>' +
     '<label class="text-xs muted">Periodo<select class="w-full mt-1" id="live-period"><option value="regular">Tiempo reglamentario</option><option value="halftime">Descanso (45′)</option></select></label>' +
     '<label class="text-xs muted">Lambda prepartido local<input class="w-full mt-1" type="number" id="live-lambda-home" min="0.01" max="5" step="0.01" placeholder="Ej. 1.45"></label>' +
-    '<label class="text-xs muted">Lambda prepartido visitante<input class="w-full mt-1" type="number" id="live-lambda-away" min="0.01" max="5" step="0.01" placeholder="Ej. 1.10"></label></div>' +
+    '<label class="text-xs muted">Lambda prepartido visitante<input class="w-full mt-1" type="number" id="live-lambda-away" min="0.01" max="5" step="0.01" placeholder="Ej. 1.10"></label>' +
+    '<label class="text-xs muted">Media prepartido corners<input class="w-full mt-1" type="number" id="live-base-corners" min="0.1" max="30" step="0.1" placeholder="Automática si existe"></label>' +
+    '<label class="text-xs muted">Media prepartido tarjetas<input class="w-full mt-1" type="number" id="live-base-cards" min="0.1" max="20" step="0.1" placeholder="Automática si existe"></label></div>' +
     '<div class="border-t pt-3" style="border-color:var(--border)"><div class="flex justify-between items-center"><b class="text-sm">Cuotas actuales (decimales)</b><span class="text-xs muted">Ingresa solo cuotas verificadas</span></div><div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-2">' +
     '<label class="text-xs muted">Local 1<input type="number" min="1.01" step="0.01" id="odd-1" class="w-full mt-1" placeholder="Cuota"></label>' +
     '<label class="text-xs muted">Empate X<input type="number" min="1.01" step="0.01" id="odd-X" class="w-full mt-1" placeholder="Cuota"></label>' +
@@ -26,7 +28,14 @@ HF.pages.live = function(root) {
     '<label class="text-xs muted">Over 2.5<input type="number" min="1.01" step="0.01" id="odd-over" class="w-full mt-1" placeholder="Cuota"></label>' +
     '<label class="text-xs muted">BTTS Sí<input type="number" min="1.01" step="0.01" id="odd-btts" class="w-full mt-1" placeholder="Cuota"></label>' +
     '<label class="text-xs muted">Próximo gol local<input type="number" min="1.01" step="0.01" id="odd-next-1" class="w-full mt-1" placeholder="Cuota"></label>' +
-    '<label class="text-xs muted">Próximo gol visitante<input type="number" min="1.01" step="0.01" id="odd-next-2" class="w-full mt-1" placeholder="Cuota"></label></div></div>' +
+    '<label class="text-xs muted">Próximo gol visitante<input type="number" min="1.01" step="0.01" id="odd-next-2" class="w-full mt-1" placeholder="Cuota"></label>' +
+    '<label class="text-xs muted">Sin más goles<input type="number" min="1.01" step="0.01" id="odd-next-X" class="w-full mt-1" placeholder="Cuota"></label>' +
+    '<label class="text-xs muted">Doble oportunidad 1X<input type="number" min="1.01" step="0.01" id="odd-1X" class="w-full mt-1" placeholder="Cuota"></label>' +
+    '<label class="text-xs muted">Doble oportunidad X2<input type="number" min="1.01" step="0.01" id="odd-X2" class="w-full mt-1" placeholder="Cuota"></label>' +
+    '<label class="text-xs muted">Local +0.5 goles<input type="number" min="1.01" step="0.01" id="odd-team-home" class="w-full mt-1" placeholder="Cuota"></label>' +
+    '<label class="text-xs muted">Visitante +0.5 goles<input type="number" min="1.01" step="0.01" id="odd-team-away" class="w-full mt-1" placeholder="Cuota"></label>' +
+    '<label class="text-xs muted">Corners Over 8.5<input type="number" min="1.01" step="0.01" id="odd-corners" class="w-full mt-1" placeholder="Cuota"></label>' +
+    '<label class="text-xs muted">Tarjetas Over 3.5<input type="number" min="1.01" step="0.01" id="odd-cards" class="w-full mt-1" placeholder="Cuota"></label></div></div>' +
     '<div class="flex flex-wrap items-center gap-2"><button class="btn" id="live-analyze">Ejecutar análisis exhaustivo</button><span class="text-xs muted" id="live-freshness">Sin estadísticas cargadas</span></div></section>' +
     '<section class="panel space-y-3" id="live-output"><div class="empty">Carga un partido y ejecuta el análisis para ver probabilidades y condiciones de entrada.</div></section></div></section>' +
     '<section class="panel space-y-3"><div class="panel-h"><div><h2>Registro de seguimiento</h2><p class="text-xs muted">Entradas simuladas en unidades; no se envían apuestas reales.</p></div><button class="btn btn-ghost" id="entries-refresh">Actualizar</button></div><div id="live-entries"><div class="empty">Cargando registro…</div></div></section>' +
@@ -63,6 +72,14 @@ HF.pages.live = function(root) {
       if (!$('live-lambda-home').value || $('live-lambda-home').dataset.auto === 'true') { $('live-lambda-home').value = d.baselineLambdas.home; $('live-lambda-home').dataset.auto = 'true'; }
       if (!$('live-lambda-away').value || $('live-lambda-away').dataset.auto === 'true') { $('live-lambda-away').value = d.baselineLambdas.away; $('live-lambda-away').dataset.auto = 'true'; }
     }
+    if (d.baselineCounts) {
+      if (d.baselineCounts.corners != null && (!$('live-base-corners').value || $('live-base-corners').dataset.auto === 'true')) { $('live-base-corners').value = d.baselineCounts.corners; $('live-base-corners').dataset.auto = 'true'; }
+      if (d.baselineCounts.cards != null && (!$('live-base-cards').value || $('live-base-cards').dataset.auto === 'true')) { $('live-base-cards').value = d.baselineCounts.cards; $('live-base-cards').dataset.auto = 'true'; }
+    }
+    if (Array.isArray(d.liveOdds)) {
+      var oddsMap = { '1X2|1|0':'odd-1', '1X2|X|0':'odd-X', '1X2|2|0':'odd-2', 'OU|over|2.5':'odd-over', 'BTTS|yes|0':'odd-btts', 'NEXT_GOAL|1|0':'odd-next-1', 'NEXT_GOAL|2|0':'odd-next-2', 'NEXT_GOAL|X|0':'odd-next-X', 'DC|1X|0':'odd-1X', 'DC|X2|0':'odd-X2', 'TEAM_OU|home|0.5':'odd-team-home', 'TEAM_OU|away|0.5':'odd-team-away', 'CORNERS|over|8.5':'odd-corners', 'CARDS|over|3.5':'odd-cards' };
+      d.liveOdds.forEach(function(o) { var id = oddsMap[o.market + '|' + o.selection + '|' + Number(o.line || 0)]; if (id && o.odds > 1 && !$(id).dataset.manual) $(id).value = o.odds; });
+    }
     $('live-freshness').textContent = 'Datos recibidos ' + HF.dateTime(d.fetchedAt) + (m.minuteEstimated ? ' · minuto aproximado' : ' · minuto del proveedor');
   }
 
@@ -94,7 +111,7 @@ HF.pages.live = function(root) {
     try { await fetchDetail(); } catch (e) { $('live-match').innerHTML = '<div class="empty">No se pudieron obtener estadísticas: ' + esc(e.message) + '</div>'; }
   }
   function oddsInput() {
-    var list = [['1X2','1',0,'odd-1'],['1X2','X',0,'odd-X'],['1X2','2',0,'odd-2'],['OU','over',2.5,'odd-over'],['BTTS','yes',0,'odd-btts'],['NEXT_GOAL','1',0,'odd-next-1'],['NEXT_GOAL','2',0,'odd-next-2']];
+    var list = [['1X2','1',0,'odd-1'],['1X2','X',0,'odd-X'],['1X2','2',0,'odd-2'],['OU','over',2.5,'odd-over'],['BTTS','yes',0,'odd-btts'],['NEXT_GOAL','1',0,'odd-next-1'],['NEXT_GOAL','2',0,'odd-next-2'],['NEXT_GOAL','X',0,'odd-next-X'],['DC','1X',0,'odd-1X'],['DC','X2',0,'odd-X2'],['TEAM_OU','home',0.5,'odd-team-home'],['TEAM_OU','away',0.5,'odd-team-away'],['CORNERS','over',8.5,'odd-corners'],['CARDS','over',3.5,'odd-cards']];
     return list.map(function(x) { return { market:x[0], selection:x[1], line:x[2], odds:Number($(x[3]).value) }; }).filter(function(o) { return Number.isFinite(o.odds) && o.odds > 1; });
   }
   function buildInput() {
@@ -102,7 +119,7 @@ HF.pages.live = function(root) {
     var m = state.detail.match, lh = Number($('live-lambda-home').value), la = Number($('live-lambda-away').value);
     if (!Number.isFinite(lh) || !Number.isFinite(la) || lh <= 0 || la <= 0) throw new Error('No hay lambdas prepartido guardadas. Introduce una lambda para cada equipo.');
     return { matchId:state.selected, minute:Number($('live-minute').value), homeGoals:Number($('live-home-goals').value), awayGoals:Number($('live-away-goals').value),
-      period:$('live-period').value, baselineLambdas:{home:lh,away:la}, stats:state.detail.stats, incidents:state.detail.incidents,
+      period:$('live-period').value, baselineLambdas:{home:lh,away:la}, baselineCounts:{corners:Number($('live-base-corners').value) || state.detail.baselineCounts?.corners || null,cards:Number($('live-base-cards').value) || state.detail.baselineCounts?.cards || null}, stats:state.detail.stats, incidents:state.detail.incidents,
       observedAt:state.detail.fetchedAt, minuteEstimated:m.minuteEstimated, odds:oddsInput() };
   }
   async function runAnalysis() {
@@ -126,7 +143,11 @@ HF.pages.live = function(root) {
       '<div class="grid grid-cols-2 md:grid-cols-3 gap-2">' +
       [['BTTS sí',p.BTTS.yes],['Próximo gol local',p.NEXT_GOAL['1']],['Próximo gol visitante',p.NEXT_GOAL['2']]].map(function(x) { return '<div class="rounded-lg p-3" style="background:var(--panel-2)"><div class="text-xs muted">' + x[0] + '</div><b class="text-lg num">' + pct(x[1]) + '</b></div>'; }).join('') + '</div>' +
       '<div><b class="text-sm">Goles esperados restantes</b><div class="text-sm num mt-1">' + fmt(a.remainingLambdas.home) + ' local · ' + fmt(a.remainingLambdas.away) + ' visitante</div></div>' +
-      '<div><b class="text-sm">Factores del modelo</b><div class="text-xs muted mt-1">' +
+      '<div class="grid grid-cols-2 gap-2">' +
+      '<div class="rounded-lg p-3" style="background:var(--panel-2)"><div class="text-xs muted">Corners proyectados al final</div><b class="text-lg num">' + (a.countProjections.corners ? fmt(a.countProjections.corners.projectedFinal,1) : 'Sin base') + '</b><div class="text-xs muted">Over 8.5: ' + (p.CORNERS ? pct(p.CORNERS['8.5'].over) : '—') + '</div></div>' +
+      '<div class="rounded-lg p-3" style="background:var(--panel-2)"><div class="text-xs muted">Tarjetas proyectadas al final</div><b class="text-lg num">' + (a.countProjections.cards ? fmt(a.countProjections.cards.projectedFinal,1) : 'Sin base') + '</b><div class="text-xs muted">Over 3.5: ' + (p.CARDS ? pct(p.CARDS['3.5'].over) : '—') + '</div></div></div>' +
+      '<div><b class="text-sm">Marcadores finales más probables</b><div class="text-xs muted mt-1">' + a.topScorelines.map(function(s) { return '<span class="inline-block rounded p-2 mr-1 mb-1" style="background:var(--panel-2)"><b class="num">' + s.home + '-' + s.away + '</b> ' + pct(s.probability) + '</span>'; }).join('') + '</div></div>' +
+      '<div><b class="text-sm">Factores del modelo</b><div class="text-xs muted mt-1">'
       (a.factors.length ? a.factors.map(function(f) { return '<div class="flex justify-between gap-2 py-1"><span>' + esc(f.label) + ' · ' + esc(f.evidence) + '</span><b class="num">' + (f.impact >= 0 ? '+' : '') + fmt(f.impact,3) + '</b></div>'; }).join('') : 'Sin indicadores para ajustar la proporción prepartido.') + '</div></div>' +
       '<div><b class="text-sm">Evaluación de posibles entradas con tus cuotas</b><div class="scroll-x mt-2"><table class="t"><thead><tr><th>Mercado</th><th>Prob.</th><th>Cuota</th><th>Edge</th><th>EV</th><th>Decisión</th><th></th></tr></thead><tbody>' +
       (rows.length ? rows.map(function(e,i) { return '<tr><td>' + esc(e.market) + ' · ' + esc(e.selection) + ' ' + (e.line || '') + '</td><td class="num">' + pct(e.probability) + '</td><td class="num">' + fmt(e.odds) + '</td><td class="num">' + pct(e.edge) + '</td><td class="num">' + pct(e.expectedValue) + '</td><td><span class="badge ' + (e.status === 'CANDIDATE' ? 'q-A' : 'q-E') + '">' + (e.status === 'CANDIDATE' ? 'Candidata' : 'No entrar') + '</span><div class="text-xs muted">' + esc(e.reasons.join(' ')) + '</div></td><td>' + (e.status === 'CANDIDATE' ? '<button class="btn btn-ghost" data-track="' + i + '">Registrar</button>' : '—') + '</td></tr>'; }).join('') : '<tr><td colspan="7" class="empty">Sin cuotas válidas; no se calcula valor esperado.</td></tr>') +
