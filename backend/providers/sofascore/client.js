@@ -32,6 +32,12 @@ class SofascoreProvider extends BaseProvider {
 
   get(path) { return this.http.getJson(`${this.baseUrl}${path}`); }
 
+  /** Partidos actualmente en juego. Este endpoint es no oficial y puede dejar de responder. */
+  async getLiveMatches() {
+    const json = await this.get('/sport/football/events/live');
+    return (json?.events ?? []).map(map.mapEvent);
+  }
+
   /** Pide el día y sus vecinos para cubrir el desfase de zona horaria. */
   async getScheduledMatches(date) {
     const out = new Map();

@@ -27,24 +27,46 @@ function regulationScore(score) {
   return null;
 }
 
+function liveMinute(e) {
+  if (e.status?.type !== 'inprogress') return null;
+  if (Number.isFinite(e.status?.elapsed)) return e.status.elapsed;
+  const description = String(e.status?.description ?? '').toLowerCase();
+  if (description.includes('half time') || description.includes('halftime') || description === 'ht') return 45;
+  const periodStart = e.time?.currentPeriodStartTimestamp;
+  if (Number.isFinite(periodStart)) {
+    const elapsed = Math.max(0, Math.floor(Date.now() / 1000 - periodStart) / 60);
+    const second = /2nd|second|2.º|segunda/.test(description);
+    return Math.min(120, Math.floor(elapsed + (second ? 45 : 0)));
+  }
+  if (Number.isFinite(e.startTimestamp)) {
+    return Math.min(120, Math.max(0, Math.floor((Date.now() / 1000 - e.startTimestamp) / 60)));
+  }
+  return null;
+}
+
 function mapEvent(e) {
   const ut = e.tournament?.uniqueTournament;
   const status = STATUS[e.status?.type] ?? 'unknown';
   const finished = status === 'finished';
+  const inProgress = status === 'inprogress';
+  const currentScore = (score) => finished ? regulationScore(score) : (inProgress && Number.isFinite(score?.current) ? score.current : null);
   return {
     id: ids.event(e.id),
     provider: P,
     providerRef: e.customId ?? null,
     tournament: ut ? { id: ids.tournament(ut.id), name: ut.name ?? e.tournament?.name, category: e.tournament?.category?.name ?? null }
-      : (e.tournament ? { id: `${P}:t:${e.tournament.id}`, name: e.tournament.name, category: e.tournament.category?.name ?? null } : null),
+      : (e.tournament ? { id: P + ':t:' + e.tournament.id, name: e.tournament.name, category: e.tournament.category?.name ?? null } : null),
     seasonId: e.season?.id ? ids.season(e.season.id) : null,
     round: e.roundInfo?.round != null ? String(e.roundInfo.round) : null,
     startTime: e.startTimestamp,
     status,
+    statusDescription: e.status?.description ?? null,
+    liveMinute: liveMinute(e),
+    minuteEstimated: inProgress && !Number.isFinite(e.status?.elapsed) && !Number.isFinite(e.time?.currentPeriodStartTimestamp),
     home: mapTeam(e.homeTeam),
     away: mapTeam(e.awayTeam),
-    homeGoals: finished ? regulationScore(e.homeScore) : null,
-    awayGoals: finished ? regulationScore(e.awayScore) : null,
+    homeGoals: currentScore(e.homeScore),
+    awayGoals: currentScore(e.awayScore),
     homeGoalsHt: finished && Number.isFinite(e.homeScore?.period1) ? e.homeScore.period1 : null,
     awayGoalsHt: finished && Number.isFinite(e.awayScore?.period1) ? e.awayScore.period1 : null,
   };

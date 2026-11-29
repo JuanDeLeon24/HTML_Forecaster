@@ -38,6 +38,7 @@ const HF = {
   },
   /** Monta una página en #root; limpia gráficos anteriores. */
   mount(page) {
+    if (HF.onUnmount) { try { HF.onUnmount(); } catch { /* limpieza opcional */ } HF.onUnmount = null; }
     HF.onTheme = null;
     HF.charts.forEach((c) => c.destroy());
     HF.charts = [];
@@ -98,7 +99,7 @@ const HF = {
     return { text: v('--text'), muted: v('--muted'), border: v('--border'), accent: v('--accent'), home: v('--home'), draw: v('--draw'), away: v('--away'), good: v('--good'), bad: v('--bad') };
   },
   header() {
-    const links = [['index', 'Partidos del día'], ['value', 'Valor'], ['stats', 'Calibración y backtesting'], ['history', 'Historial']];
+    const links = [['index', 'Partidos del día'], ['live', 'LIVE Intelligence'], ['value', 'Valor'], ['stats', 'Calibración y backtesting'], ['history', 'Historial']];
     const el = document.createElement('header');
     el.className = 'topbar';
     el.innerHTML = `<div class="max-w-7xl mx-auto px-4 py-2.5 flex items-center gap-4 flex-wrap">

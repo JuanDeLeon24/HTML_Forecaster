@@ -16,6 +16,8 @@ const { collect1X2, blendLoss } = require('../learning/weights');
 const { detectDrift } = require('../learning/walkForward');
 const { label } = require('../engine/markets');
 const { getModelParams } = require('../learning/params');
+const { getProvider } = require('../providers');
+const { analyzeLive } = require('../live/analyzer');
 
 class ApiError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -135,6 +137,168 @@ const routes = [
   ['GET', '/model', () => {
     const repos = services.getRepos();
     return { params: getModelParams(repos), learned: repos.allParams() };
+  }],
+
+
+  // ---- LIVE INTELLIGENCE: datos de partidos en curso, análisis residual y seguimiento en papel
+  ['GET', '/live/matches', async () => {
+    const provider = getProvider();
+    if (typeof provider.getLiveMatches !== 'function') return { updatedAt: nowSec(), count: 0, matches: [], warning: 'El proveedor no ofrece partidos en vivo.' };
+    let live;
+    try { live = await provider.getLiveMatches(); }
+    catch (err) { throw new ApiError(502, 'No fue posible obtener el marcador en vivo: ' + err.message); }
+    const repos = services.getRepos();
+    const matches = [];
+    for (const m of live || []) {
+      if (m.status !== 'inprogress') continue;
+      if (!repos.upsertMatch(m)) continue;
+      const f = services.forecastLiveBaseline(m.id);
+      matches.push({
+        id: m.id, provider: m.provider, tournament: m.tournament?.name ?? null, category: m.tournament?.category ?? null,
+        startTime: m.startTime, status: m.status, statusDescription: m.statusDescription ?? null,
+        minute: m.liveMinute ?? null, minuteEstimated: !!m.minuteEstimated,
+        home: m.home.name, away: m.away.name, homeGoals: m.homeGoals, awayGoals: m.awayGoals,
+        baselineLambdas: f?.output?.lambdas ?? null, hasPreMatchModel: !!f?.output?.lambdas,
+      });
+    }
+    return { updatedAt: nowSec(), count: matches.length, matches };
+  }],
+  ['GET', '/live/matches/:matchId', async ({ params }) => {
+    const provider = getProvider();
+    const repos = services.getRepos();
+    let match = repos.getMatch(params.matchId);
+    if (!match) throw new ApiError(404, 'Partido LIVE no encontrado. Actualiza primero la lista de partidos en vivo.');
+    try {
+      const fresh = await provider.getMatch(params.matchId);
+      if (fresh) { repos.upsertMatch(fresh); match = repos.getMatch(params.matchId); }
+      const [stats, incidents, liveOdds] = await Promise.all([
+        provider.getMatchStats(params.matchId).catch(() => ({ available: false })),
+        provider.getMatchIncidents(params.matchId).catch(() => []),
+        provider.getOdds(params.matchId).catch(() => []),
+      ]);
+      repos.saveStats(params.matchId, stats, { source: provider.name });
+      repos.saveIncidents(params.matchId, incidents);
+      const f = services.forecastLiveBaseline(params.matchId);
+      return {
+        match: {
+          id: match.id, status: match.status, startTime: match.start_time, minute: fresh?.liveMinute ?? null,
+          minuteEstimated: !!fresh?.minuteEstimated, statusDescription: fresh?.statusDescription ?? null,
+          home: match.home_name, away: match.away_name, homeGoals: match.home_goals, awayGoals: match.away_goals,
+          tournament: match.tournament_name,
+        },
+        baselineLambdas: f?.output?.lambdas ?? null,
+        baselineCounts: { corners: f?.output?.corners?.expected ?? null, cards: f?.output?.cards?.expected ?? null },
+        liveOdds: (liveOdds || []).map((o) => ({ market: o.market, selection: o.selection, line: o.line ?? 0, odds: o.decimalOdds, source: o.source ?? provider.name })),
+        oddsFetchedAt: nowSec(),
+        preMatchForecast: f?.output ?? null,
+        stats: stats || { available: false },
+        incidents: incidents || [],
+        odds: repos.oddsFor(params.matchId),
+        fetchedAt: nowSec(),
+      };
+    } catch (err) {
+      if (err.status) throw err;
+      throw new ApiError(502, 'No fue posible actualizar estadísticas del partido: ' + err.message);
+    }
+  }],
+  ['POST', '/live/analyze', ({ body }) => {
+    const input = { ...(body || {}) };
+    if (input.matchId) {
+      const repos = services.getRepos();
+      const match = repos.getMatch(input.matchId);
+      if (!match) throw new ApiError(404, 'Partido no encontrado');
+      const forecast = services.forecastLiveBaseline(input.matchId);
+      if (forecast?.output?.lambdas) {
+        input.baselineLambdas = forecast.output.lambdas;
+        input.baselineManual = false;
+      } else {
+        input.baselineManual = true;
+      }
+      input.baselineCounts = forecast?.output?.lambdas ? {
+        corners: forecast.output.corners?.expected ?? null, cards: forecast.output.cards?.expected ?? null,
+      } : { corners: null, cards: null };
+      if (input.minute === undefined) throw new ApiError(400, 'Indica el minuto actual del encuentro');
+      if (input.homeGoals === undefined) input.homeGoals = match.home_goals;
+      if (input.awayGoals === undefined) input.awayGoals = match.away_goals;
+    }
+    return analyzeLive(input);
+  }],
+  ['GET', '/live/entries', () => ({ entries: services.getRepos().liveEntries(100) })],
+  ['POST', '/live/entries', async ({ body }) => {
+    const b = body || {};
+    const repos = services.getRepos();
+    let match = repos.getMatch(b.matchId);
+    if (!match) throw new ApiError(404, 'Partido no encontrado para registrar seguimiento');
+    if (match.status !== 'inprogress') throw new ApiError(422, 'El partido ya no figura en juego; no se registran entradas nuevas.');
+    const stakeUnits = Number(b.stakeUnits);
+    if (!Number.isFinite(stakeUnits) || stakeUnits <= 0 || stakeUnits > 10) throw new ApiError(400, 'La exposición debe estar entre 0 y 10 unidades.');
+    const clientInput = b.input || {};
+    if (clientInput.matchId && clientInput.matchId !== b.matchId) throw new ApiError(400, 'El análisis y el partido seleccionado no coinciden.');
+
+    // Solo se acepta la referencia histórica calculada por el servidor; nunca una lambda manual del navegador.
+    const forecast = services.forecastLiveBaseline(b.matchId);
+    if (!forecast?.output?.lambdas) throw new ApiError(422, 'No hay un pronóstico prepartido verificado. Carga antes el histórico de ambos equipos; no se registra una entrada con una lambda manual.');
+
+    const provider = getProvider();
+    const [freshMatch, freshStats, freshIncidents] = await Promise.all([
+      provider.getMatch(b.matchId).catch(() => null),
+      provider.getMatchStats(b.matchId).catch(() => null),
+      provider.getMatchIncidents(b.matchId).catch(() => null),
+    ]);
+    if (freshMatch) {
+      repos.upsertMatch(freshMatch);
+      match = repos.getMatch(b.matchId);
+    }
+    if (match.status !== 'inprogress') throw new ApiError(422, 'El proveedor ya no reporta el encuentro como partido en curso.');
+    if (freshStats?.available) repos.saveStats(b.matchId, freshStats, { source: provider.name });
+    if (Array.isArray(freshIncidents)) repos.saveIncidents(b.matchId, freshIncidents);
+
+    const storedStats = repos.statsFor(b.matchId);
+    if (!storedStats?.available) throw new ApiError(422, 'No hay estadísticas LIVE utilizables para verificar esta entrada.');
+    const statAge = nowSec() - storedStats.fetched_at;
+    if (statAge > 120) throw new ApiError(422, 'Las estadísticas guardadas tienen más de 120 segundos. Actualiza el partido antes de registrar.');
+
+    const stats = {
+      available: true,
+      homeCorners: storedStats.home_corners, awayCorners: storedStats.away_corners,
+      homeYellow: storedStats.home_yellow, awayYellow: storedStats.away_yellow,
+      homeRed: storedStats.home_red, awayRed: storedStats.away_red,
+      homeShots: storedStats.home_shots, awayShots: storedStats.away_shots,
+      homeSot: storedStats.home_sot, awaySot: storedStats.away_sot,
+      homePossession: storedStats.home_possession, awayPossession: storedStats.away_possession,
+      homeFouls: storedStats.home_fouls, awayFouls: storedStats.away_fouls,
+      homeXg: storedStats.home_xg, awayXg: storedStats.away_xg,
+    };
+    const trustedInput = {
+      ...clientInput,
+      matchId: b.matchId,
+      minute: freshMatch?.liveMinute ?? clientInput.minute,
+      minuteEstimated: freshMatch?.minuteEstimated ?? true,
+      homeGoals: match.home_goals, awayGoals: match.away_goals,
+      baselineLambdas: forecast.output.lambdas, baselineManual: false,
+      baselineCounts: {
+        corners: forecast.output.corners?.expected ?? null,
+        cards: forecast.output.cards?.expected ?? null,
+      },
+      stats, incidents: repos.incidentsFor(b.matchId), observedAt: storedStats.fetched_at,
+    };
+    const analysis = analyzeLive(trustedInput);
+    const candidate = analysis.entries?.find((e) => e.market === b.market && e.selection === b.selection && Number(e.line) === Number(b.line || 0));
+    if (!candidate || candidate.status !== 'CANDIDATE') throw new ApiError(422, 'Esta selección ya no cumple los filtros mínimos con el marcador y las estadísticas verificadas; no se registra.');
+    const result = repos.createLiveEntry({
+      matchId: b.matchId, minute: analysis.minute, homeGoals: analysis.score.home, awayGoals: analysis.score.away,
+      market: candidate.market, selection: candidate.selection, line: candidate.line, odds: candidate.odds,
+      probability: candidate.probability, edge: candidate.edge, expectedValue: candidate.expectedValue,
+      qualityScore: candidate.qualityScore, stakeUnits, snapshot: analysis,
+    });
+    return { entry: result, note: 'Seguimiento registrado en modo papel; no se realizó ninguna apuesta.' };
+  }],
+  ['POST', '/live/entries/:id/settle', ({ params, body }) => {
+    const outcome = body?.result;
+    if (!['won', 'lost', 'void'].includes(outcome)) throw new ApiError(400, 'Resultado debe ser won, lost o void.');
+    const entry = services.getRepos().settleLiveEntry(Number(params.id), outcome);
+    if (!entry) throw new ApiError(404, 'Entrada no encontrada o ya liquidada');
+    return { entry };
   }],
 
   // ---- acciones (tareas en segundo plano)

@@ -260,3 +260,42 @@ CREATE VIEW IF NOT EXISTS recent_matches AS
 CREATE VIEW IF NOT EXISTS model_roi AS
   SELECT strategy, AVG(roi) AS avg_roi, SUM(profit) AS total_profit, MAX(created_at) AS last_run
   FROM backtesting_results GROUP BY strategy;
+
+
+-- Registro de oportunidades LIVE en modo papel. No ejecuta apuestas reales.
+CREATE TABLE IF NOT EXISTS live_entries (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  match_id        TEXT NOT NULL REFERENCES matches(id),
+  created_at      INTEGER NOT NULL,
+  minute          INTEGER NOT NULL,
+  home_goals      INTEGER NOT NULL,
+  away_goals      INTEGER NOT NULL,
+  market          TEXT NOT NULL,
+  selection       TEXT NOT NULL,
+  line            REAL NOT NULL DEFAULT 0,
+  odds            REAL NOT NULL,
+  probability     REAL NOT NULL,
+  edge            REAL NOT NULL,
+  expected_value  REAL NOT NULL,
+  quality_score   INTEGER NOT NULL,
+  stake_units     REAL NOT NULL,
+  state           TEXT NOT NULL DEFAULT 'open',
+  result          TEXT,
+  profit_units    REAL,
+  snapshot_json   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_live_entries_created ON live_entries(created_at DESC);
+
+
+-- Modelo de referencia para análisis LIVE calculado solo con información previa al kickoff.
+-- Separado de forecasts/predictions para no contaminar métricas ni el aprendizaje prepartido.
+CREATE TABLE IF NOT EXISTS live_baselines (
+  match_id      TEXT PRIMARY KEY REFERENCES matches(id),
+  created_at    INTEGER NOT NULL,
+  kickoff_time  INTEGER NOT NULL,
+  model_version TEXT NOT NULL,
+  params_json   TEXT NOT NULL,
+  inputs_json   TEXT NOT NULL,
+  output_json   TEXT NOT NULL,
+  quality_json  TEXT NOT NULL
+);

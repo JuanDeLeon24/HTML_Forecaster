@@ -14,6 +14,7 @@ backend/
     index.js              registro de proveedores
   collectors/             ── Recolección ── fixtures, historical (equipos, stats, H2H, clasificaciones), results
   analyzers/              ── Analytics Engine ── teamForm, h2h, goals, corners, cards, countModel, results, valuebets
+  live/                   ── Motor live residual (Poisson condicionado, filtros EV/calidad) ──
   models/                 ── Modelos ── poisson (+Dixon-Coles), elo, weighted
   engine/                 ── Forecast/Reporting Engine ── forecast, combinations, ranking, quality, explain, markets
   validation/             ── Validation Engine ── settle, metrics, failureAnalysis
@@ -35,6 +36,7 @@ docs/
 ## Flujo diario
 
 ```
+live    → proveedor: eventos en juego → marcador/minuto/estadísticas/incidencias → modelo residual → registro simulado
 settle  → refresca partidos terminados → liquida predicciones → análisis post-partido
 learn   → pesos del ensamble (Brier) y ρ Dixon-Coles (MV), encogidos hacia los valores por defecto
 collect → partidos del día → últimos N de cada equipo → estadísticas → H2H → clasificación → cuotas
@@ -54,7 +56,7 @@ versión emitida antes del inicio. Los cambios de parámetros quedan en `model_p
 
 Un único archivo SQLite (`data/forecaster.db`) con tablas separadas (teams, tournaments, matches,
 match_stats, match_incidents, h2h_links, standings, odds, forecasts, predictions, model_params,
-collection_runs). Se eligió un archivo en lugar de teams.db/matches.db/predictions.db porque las
+collection_runs, live_baselines, live_entries). `live_baselines` mantiene referencias históricas aisladas del motor normal de pronósticos para evitar fuga de datos y sesgos en el aprendizaje. Se eligió un archivo en lugar de teams.db/matches.db/predictions.db porque las
 consultas cruzan esas entidades constantemente (joins) y las transacciones deben ser atómicas.
 
 ## Añadir un proveedor

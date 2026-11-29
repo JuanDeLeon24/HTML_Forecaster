@@ -353,6 +353,56 @@ function createRepositories(db) {
     return db.all('SELECT id, name FROM teams WHERE name LIKE ? ORDER BY name LIMIT 20', `%${q}%`);
   }
 
+
+  // ---------------------------------------------------------------- seguimiento LIVE (modo papel; no ejecuta apuestas reales)
+  function createLiveEntry(entry) {
+    const r = db.run(`INSERT INTO live_entries(match_id, created_at, minute, home_goals, away_goals, market, selection, line,
+      odds, probability, edge, expected_value, quality_score, stake_units, snapshot_json)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    entry.matchId, nowSec(), entry.minute, entry.homeGoals, entry.awayGoals, entry.market, entry.selection, entry.line ?? 0,
+    entry.odds, entry.probability, entry.edge, entry.expectedValue, entry.qualityScore, entry.stakeUnits, JSON.stringify(entry.snapshot));
+    return getLiveEntry(Number(r.lastInsertRowid));
+  }
+  function getLiveEntry(id) {
+    const r = db.get('SELECT * FROM live_entries WHERE id=?', id);
+    return r ? { ...r, snapshot: JSON.parse(r.snapshot_json) } : null;
+  }
+  function liveEntries(limit = 100) {
+    return db.all(`SELECT e.*, m.tournament_name, ht.name AS home_name, at.name AS away_name
+      FROM live_entries e JOIN matches m ON m.id=e.match_id
+      JOIN teams ht ON ht.id=m.home_team_id JOIN teams at ON at.id=m.away_team_id
+      ORDER BY e.created_at DESC LIMIT ?`, limit).map((r) => ({ ...r, snapshot: JSON.parse(r.snapshot_json) }));
+  }
+  function settleLiveEntry(id, result) {
+    const entry = getLiveEntry(id);
+    if (!entry || entry.state !== 'open') return null;
+    const profit = result === 'won' ? entry.odds * entry.stake_units - entry.stake_units
+      : result === 'lost' ? -entry.stake_units : 0;
+    db.run('UPDATE live_entries SET state=?, result=?, profit_units=? WHERE id=?', result, result, profit, id);
+    return getLiveEntry(id);
+  }
+
+
+  // ---------------------------------------------------------------- LIVE baseline (separate from regular forecasts/predictions)
+  function saveLiveBaseline(f) {
+    db.run(`INSERT INTO live_baselines(match_id, created_at, kickoff_time, model_version, params_json, inputs_json, output_json, quality_json)
+      VALUES(?,?,?,?,?,?,?,?)
+      ON CONFLICT(match_id) DO UPDATE SET created_at=excluded.created_at, kickoff_time=excluded.kickoff_time,
+        model_version=excluded.model_version, params_json=excluded.params_json, inputs_json=excluded.inputs_json,
+        output_json=excluded.output_json, quality_json=excluded.quality_json`,
+    f.matchId, nowSec(), f.kickoffTime, f.modelVersion, JSON.stringify(f.params), JSON.stringify(f.inputs),
+    JSON.stringify(f.output), JSON.stringify(f.quality));
+    return latestLiveBaseline(f.matchId);
+  }
+  function latestLiveBaseline(matchId) {
+    const r = db.get('SELECT * FROM live_baselines WHERE match_id=?', matchId);
+    return r ? {
+      matchId: r.match_id, createdAt: r.created_at, kickoffTime: r.kickoff_time, modelVersion: r.model_version,
+      params: JSON.parse(r.params_json), inputs: JSON.parse(r.inputs_json), output: JSON.parse(r.output_json),
+      quality: JSON.parse(r.quality_json),
+    } : null;
+  }
+
   // ---------------------------------------------------------------- parámetros / jobs
   function getParam(key) {
     const r = db.get('SELECT * FROM model_params WHERE key=?', key);
@@ -395,6 +445,7 @@ function createRepositories(db) {
     picksForForecasts, settledLambdas, settledForecastOutputs, saveModelPredictions, saveValueBets, openValueBets, settleValueBet,
     valueBetsBetween, settledValueBets, modelPredictionsFor, saveEloSnapshot, recordTraining, recordCalibration, recordBacktest, trainingHistory,
     latestCalibration, tournamentsList, teamsSearch, getParam, setParam, allParams, startRun, finishRun, lastRuns, counts,
+    createLiveEntry, getLiveEntry, liveEntries, settleLiveEntry, saveLiveBaseline, latestLiveBaseline,
   };
 }
 

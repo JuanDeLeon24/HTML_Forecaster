@@ -73,6 +73,7 @@ guardan una sola vez, así que las ejecuciones siguientes son mucho más rápida
 
 ## Páginas
 
+- **LIVE INTELLIGENCE** (`/live`): marcador en curso, minuto, estadísticas, incidencias, probabilidades residuales, evaluación de cuotas y registro de entradas simuladas. No ejecuta apuestas reales. Genera una referencia histórica prepartido aislada, probabilidades durante el juego, filtros de calidad/frescura, comparación de precios IN-PLAY confirmados manualmente y seguimiento simulado. El modelo live todavía requiere calibración empírica y backtesting por minuto.
 - **Partidos del día** (`/`): todos los partidos con 1X2, λ de goles, Over 2.5, BTTS, pick y calidad del dato; Top 10 por confianza, valor esperado, combinaciones, BTTS, Over, Under, corners y tarjetas.
 - **Análisis** (`/analysis?id=…`): 1X2 por modelo, todos los mercados, mapa de marcadores, explicación «¿por qué?», perfiles 5/10/20/50, H2H, calidad del dato, valor frente a cuotas, combinador de eventos y, tras el partido, «¿por qué falló?».
 - **Rendimiento** (`/stats`): Brier, Brier Skill, Log Loss, Accuracy, Precision, Recall, F1, RPS, ROI virtual, calibración y parámetros aprendidos.
