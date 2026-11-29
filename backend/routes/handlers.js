@@ -220,6 +220,7 @@ const routes = [
     const stakeUnits = Number(b.stakeUnits);
     if (!Number.isFinite(stakeUnits) || stakeUnits <= 0 || stakeUnits > 10) throw new ApiError(400, 'La exposición debe estar entre 0 y 10 unidades.');
     const input = b.input || {};
+    if (input.matchId && input.matchId !== b.matchId) throw new ApiError(400, 'El análisis y el partido seleccionado no coinciden.');
     const analysis = analyzeLive(input);
     const candidate = analysis.entries?.find((e) => e.market === b.market && e.selection === b.selection && Number(e.line) === Number(b.line || 0));
     if (!candidate || candidate.status !== 'CANDIDATE') throw new ApiError(422, 'Esta selección no cumple los filtros mínimos de calidad y valor; no se registra como candidata.');
