@@ -4,7 +4,7 @@ Base: `http://127.0.0.1:3000/api`. Fechas `YYYY-MM-DD` en la zona `TIMEZONE`.
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/health` | Versión, proveedor, conteos y últimas ejecuciones |
+| GET | `/live/matches` | Partidos actualmente en juego desde el proveedor activo |\n| GET | `/live/matches/:matchId` | Marcador, estadísticas e incidencias actuales y lambda prepartido |\n| POST | `/live/analyze` | Distribución probabilística condicionada al minuto y marcador; acepta cuotas decimales |\n| GET | `/live/entries` | Registro de seguimiento en modo papel |\n| POST | `/live/entries` | Registra una candidata aprobada por filtros (sin ejecutar apuestas reales) |\n| POST | `/live/entries/:id/settle` | Liquida manualmente una entrada simulada (`won`, `lost`, `void`) |\n| GET | `/health` | Versión, proveedor, conteos y últimas ejecuciones |
 | GET | `/matches?date=` | Partidos de la fecha con resumen de pronóstico |
 | GET | `/forecasts/:matchId` | Pronóstico completo, predicciones, cuotas, incidencias y estadísticas |
 | GET | `/rankings?date=&limit=` | Top: confidence, value, combinations, btts, over, under, corners, cards |
