@@ -45,6 +45,7 @@ class ApiFootballProvider extends BaseProvider {
       round: f.league?.round ?? null,
       startTime: f.fixture.timestamp,
       status,
+      regulationOnly: f.fixture?.status?.short === 'FT',
       livePeriod: ['1H','2H','HT'].includes(f.fixture?.status?.short) ? f.fixture.status.short : null,
       liveMinute: f.fixture?.status?.short === 'HT' ? 45 : f.fixture?.status?.elapsed ?? null,
       minuteEstimated: false,
