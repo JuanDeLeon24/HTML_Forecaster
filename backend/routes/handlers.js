@@ -224,18 +224,67 @@ const routes = [
     return analyzeLive(input);
   }],
   ['GET', '/live/entries', () => ({ entries: services.getRepos().liveEntries(100) })],
-  ['POST', '/live/entries', ({ body }) => {
+  ['POST', '/live/entries', async ({ body }) => {
     const b = body || {};
     const repos = services.getRepos();
-    const match = repos.getMatch(b.matchId);
+    let match = repos.getMatch(b.matchId);
     if (!match) throw new ApiError(404, 'Partido no encontrado para registrar seguimiento');
+    if (match.status !== 'inprogress') throw new ApiError(422, 'El partido ya no figura en juego; no se registran entradas nuevas.');
     const stakeUnits = Number(b.stakeUnits);
     if (!Number.isFinite(stakeUnits) || stakeUnits <= 0 || stakeUnits > 10) throw new ApiError(400, 'La exposición debe estar entre 0 y 10 unidades.');
-    const input = b.input || {};
-    if (input.matchId && input.matchId !== b.matchId) throw new ApiError(400, 'El análisis y el partido seleccionado no coinciden.');
-    const analysis = analyzeLive(input);
+    const clientInput = b.input || {};
+    if (clientInput.matchId && clientInput.matchId !== b.matchId) throw new ApiError(400, 'El análisis y el partido seleccionado no coinciden.');
+
+    // Solo se acepta la referencia histórica calculada por el servidor; nunca una lambda manual del navegador.
+    const forecast = repos.latestForecast(b.matchId) || services.forecastLiveBaseline(b.matchId);
+    if (!forecast?.output?.lambdas) throw new ApiError(422, 'No hay un pronóstico prepartido verificado. Carga antes el histórico de ambos equipos; no se registra una entrada con una lambda manual.');
+
+    const provider = getProvider();
+    const [freshMatch, freshStats, freshIncidents] = await Promise.all([
+      provider.getMatch(b.matchId).catch(() => null),
+      provider.getMatchStats(b.matchId).catch(() => null),
+      provider.getMatchIncidents(b.matchId).catch(() => null),
+    ]);
+    if (freshMatch) {
+      repos.upsertMatch(freshMatch);
+      match = repos.getMatch(b.matchId);
+    }
+    if (match.status !== 'inprogress') throw new ApiError(422, 'El proveedor ya no reporta el encuentro como partido en curso.');
+    if (freshStats?.available) repos.saveStats(b.matchId, freshStats, { source: provider.name });
+    if (Array.isArray(freshIncidents)) repos.saveIncidents(b.matchId, freshIncidents);
+
+    const storedStats = repos.statsFor(b.matchId);
+    if (!storedStats?.available) throw new ApiError(422, 'No hay estadísticas LIVE utilizables para verificar esta entrada.');
+    const statAge = nowSec() - storedStats.fetched_at;
+    if (statAge > 120) throw new ApiError(422, 'Las estadísticas guardadas tienen más de 120 segundos. Actualiza el partido antes de registrar.');
+
+    const stats = {
+      available: true,
+      homeCorners: storedStats.home_corners, awayCorners: storedStats.away_corners,
+      homeYellow: storedStats.home_yellow, awayYellow: storedStats.away_yellow,
+      homeRed: storedStats.home_red, awayRed: storedStats.away_red,
+      homeShots: storedStats.home_shots, awayShots: storedStats.away_shots,
+      homeSot: storedStats.home_sot, awaySot: storedStats.away_sot,
+      homePossession: storedStats.home_possession, awayPossession: storedStats.away_possession,
+      homeFouls: storedStats.home_fouls, awayFouls: storedStats.away_fouls,
+      homeXg: storedStats.home_xg, awayXg: storedStats.away_xg,
+    };
+    const trustedInput = {
+      ...clientInput,
+      matchId: b.matchId,
+      minute: freshMatch?.liveMinute ?? clientInput.minute,
+      minuteEstimated: freshMatch?.minuteEstimated ?? true,
+      homeGoals: match.home_goals, awayGoals: match.away_goals,
+      baselineLambdas: forecast.output.lambdas, baselineManual: false,
+      baselineCounts: {
+        corners: forecast.output.corners?.expected ?? null,
+        cards: forecast.output.cards?.expected ?? null,
+      },
+      stats, incidents: repos.incidentsFor(b.matchId), observedAt: storedStats.fetched_at,
+    };
+    const analysis = analyzeLive(trustedInput);
     const candidate = analysis.entries?.find((e) => e.market === b.market && e.selection === b.selection && Number(e.line) === Number(b.line || 0));
-    if (!candidate || candidate.status !== 'CANDIDATE') throw new ApiError(422, 'Esta selección no cumple los filtros mínimos de calidad y valor; no se registra como candidata.');
+    if (!candidate || candidate.status !== 'CANDIDATE') throw new ApiError(422, 'Esta selección ya no cumple los filtros mínimos con el marcador y las estadísticas verificadas; no se registra.');
     const result = repos.createLiveEntry({
       matchId: b.matchId, minute: analysis.minute, homeGoals: analysis.score.home, awayGoals: analysis.score.away,
       market: candidate.market, selection: candidate.selection, line: candidate.line, odds: candidate.odds,
