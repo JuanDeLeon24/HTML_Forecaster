@@ -144,7 +144,7 @@ function analyzeLive(input = {}) {
   if (stats.homeXg !== null && stats.awayXg !== null) qualityScore += 10;
   if (input.minuteEstimated !== true) qualityScore += 10;
   if (Array.isArray(input.incidents)) qualityScore += 5;
-  qualityScore = clamp(qualityScore, 0, 100);
+  qualityScore = timestampInvalid ? 0 : clamp(qualityScore, 0, 100);
 
   const oddsRows = Array.isArray(input.odds) ? input.odds : [];
   const oneXTwo = oddsRows.filter((o) => o.market === '1X2' && ['1','X','2'].includes(String(o.selection)) && finite(o.odds) > 1);
