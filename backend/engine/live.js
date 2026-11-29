@@ -7,7 +7,7 @@ function estimateMinute(match) {
   const m = match.liveMinute;
   const p = match.livePeriod;
   if (match.status !== 'inprogress' || !['1H','HT','2H'].includes(p)) return null;
-  if (p === 'HT') return 45;
+  if (p === 'HT') return m === 45 ? 45 : null;
   if (!finite(m) || m < 0 || m >= 90 || (p === '1H' && m > 45) || (p === '2H' && m < 45)) return null;
   return m;
 }
@@ -73,7 +73,8 @@ function analyzeLive(match, stats, incidents, forecastOutput = null, now = Math.
   const both=clamp((hg>0?1:1-ph[0])*(ag>0?1:1-pa[0]),0,1);
   const team=(g,l)=>Object.fromEntries(lines(0,Math.max(5,g+2)).map(x=>[x,overProb(g,l,x)]));
   const over=Object.fromEntries(lines(0,Math.max(5,hg+ag+2)).map(x=>[x,overProb(hg+ag,h+a,x)]));
-  const probs={'1X2':{1:p1,X:px,2:p2},DC:{'1X':p1+px,X2:px+p2,12:p1+p2},OU:{over},BTTS:{yes:both,no:1-both},TEAM_OU:{home:team(hg,h),away:team(ag,a)},over,btts:both};
+  const nextNone=Math.exp(-(h+a)), nextGoal={'1':(1-nextNone)*h/(h+a),X:nextNone,'2':(1-nextNone)*a/(h+a)};
+  const probs={NEXT_GOAL:nextGoal,'1X2':{1:p1,X:px,2:p2},DC:{'1X':p1+px,X2:px+p2,12:p1+p2},OU:{over},BTTS:{yes:both,no:1-both},TEAM_OU:{home:team(hg,h),away:team(ag,a)},over,btts:both};
   const counts=(actual,expected,lo,hi)=>{
     if(actual===null||!finite(expected)||expected<=0||expected>50)return null;
     const w=.3*clamp(minute/30,0,1), pace=clamp(1+w*(actual/Math.max(.25,expected*minute/90)-1),.7,1.3);
