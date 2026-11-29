@@ -152,6 +152,8 @@ test('LIVE API: creates a pre-match baseline from prior games only when a fixtur
   assert.equal(detail.status, 200);
   assert.ok(detail.body.baselineLambdas.home > 0);
   assert.ok(detail.body.baselineLambdas.away > 0);
+  assert.ok(repos.latestLiveBaseline(matchId), 'live reference is stored in its own table');
+  assert.equal(repos.latestForecast(matchId), null, 'live reference must not become a regular forecast or training sample');
   assert.equal(detail.body.match.homeGoals, 0);
   assert.equal(detail.body.stats.homeXg, 0.75);
 
@@ -169,9 +171,19 @@ test('LIVE API: creates a pre-match baseline from prior games only when a fixtur
   assert.ok(analysis.body.probabilities.DC['1X'] >= analysis.body.probabilities['1X2']['1']);
 
   const paperQuoteTime = Math.floor(Date.now() / 1000);
+  const liveInput = {
+    matchId, minute: 28, homeGoals: 0, awayGoals: 0,
+    stats: detail.body.stats, incidents: detail.body.incidents, observedAt: detail.body.fetchedAt,
+    minuteEstimated: false,
+    odds: ['1','X','2'].map((selection) => ({ market: '1X2', selection, odds: 100, observedAt: paperQuoteTime })),
+  };
+  const liveAnalysis = await dispatch('POST', '/live/analyze', {}, liveInput);
+  const selected = Object.entries(liveAnalysis.body.probabilities['1X2']).sort((x,y) => y[1]-x[1])[0][0];
+  liveInput.odds = ['1','X','2'].map((selection) => ({
+    market: '1X2', selection, odds: selection === selected ? 100 : 1.01, observedAt: paperQuoteTime,
+  }));
   const paperEntry = await dispatch('POST', '/live/entries', {}, {
-    matchId, stakeUnits: 0.25, market: '1X2', selection: '1', line: 0,
-    input: { matchId, minute: 28, odds: [{ market: '1X2', selection: '1', odds: 100, observedAt: paperQuoteTime }] },
+    matchId, stakeUnits: 0.25, market: '1X2', selection: selected, line: 0, input: liveInput,
   });
   assert.equal(paperEntry.status, 200, paperEntry.body.error);
   assert.equal(paperEntry.body.entry.market, '1X2');
