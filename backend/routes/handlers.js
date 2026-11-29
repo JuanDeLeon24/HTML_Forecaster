@@ -186,6 +186,7 @@ const routes = [
           tournament: match.tournament_name,
         },
         baselineLambdas: f?.output?.lambdas ?? null,
+        baselineCounts: { corners: f?.output?.corners?.expected ?? null, cards: f?.output?.cards?.expected ?? null },
         preMatchForecast: f?.output ?? null,
         stats: stats || { available: false },
         incidents: incidents || [],
