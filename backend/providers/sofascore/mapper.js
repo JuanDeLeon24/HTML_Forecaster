@@ -86,7 +86,7 @@ function mapStatistics(json) {
     }
   }
   // Sofascore omite "Red cards" cuando no hubo expulsiones: en ese caso son 0, no desconocido
-  if (out.homeYellow !== undefined && out.homeRed === undefined) { out.homeRed = 0; out.awayRed = 0; }
+  // Missing red-card fields remain unknown; never infer zero from an absent field.
   if (!Object.keys(out).some(k => k !== 'available' && Number.isFinite(out[k]))) out.available = false;
   return out;
 }
