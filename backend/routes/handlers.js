@@ -156,7 +156,7 @@ const routes = [
     const date = dateOf(query);
     const [from, to] = services.dayRange(date);
     const rows = services.getRepos().valueBetsBetween(from, to).map((v) => ({
-      ...v, match: `${v.home_name} vs ${v.away_name}`, label: label(v, { home: v.home_name, away: v.away_name }),
+      ...v, clv:null, closing_odds:null, closing_implied_no_vig:null, match: `${v.home_name} vs ${v.away_name}`, label: label(v, { home: v.home_name, away: v.away_name }),
     }));
     return { date, bankroll: config.model.bankroll, kellyFraction: config.model.kellyFraction, accepted: rows.filter((v) => v.accepted), discarded: rows.filter((v) => !v.accepted) };
   }],
