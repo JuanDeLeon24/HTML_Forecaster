@@ -8,7 +8,9 @@ const { getDb } = require('./database/db');
 const { createRepositories } = require('./database/repositories');
 const { getProvider } = require('./providers');
 const { runDailyCollection } = require('./collectors');
-const { runForecasts } = require('./engine/forecast');
+const { runForecasts, forecastMatch, marketHealth } = require('./engine/forecast');
+const { computeRatings } = require('./models/elo');
+const { getModelParams } = require('./learning/params');
 const { settlePending } = require('./validation/settle');
 const { learnAll } = require('./learning/weights');
 const { dayRange } = require('./lib/dates');
@@ -29,6 +31,29 @@ function forecast(date, opts = {}) {
   return runForecasts(from, to, { repos: getRepos(), ...opts });
 }
 
+/** Crea una línea base PREPARTIDO para un encuentro que ya está en curso.
+ * El perfil se corta en la hora de inicio; nunca usa estadísticas del encuentro actual. */
+function forecastLiveBaseline(matchId) {
+  const repos = getRepos();
+  const existing = repos.latestForecast(matchId);
+  if (existing) return existing;
+  const match = repos.getMatch(matchId);
+  if (!match) return null;
+  const params = getModelParams(repos);
+  const ratings = computeRatings(repos.allFinishedMatches(match.start_time));
+  const health = marketHealth(repos);
+  const result = forecastMatch(match, { repos, ratings, params, health });
+  if (result.status === 'invalid') return null;
+  repos.saveForecast({
+    matchId, modelVersion: config.model.version,
+    params: { ensemble: result.output.models?.ensembleWeights ?? params.ensemble, rho: params.dixonColesRho,
+      weightedFactors: params.weightedFactors, learned: params.learned, calibration: Object.keys(params.calibration || {}) },
+    inputs: result.inputs, output: result.output, quality: result.quality,
+    modelPredictions: result.modelPredictions, valueBets: result.valueBets,
+  }, result.predictions || []);
+  return repos.latestForecast(matchId);
+}
+
 async function settle() { return settlePending({ provider: getProvider(), repos: getRepos() }); }
 
 function learn() { return learnAll(getRepos()); }
@@ -42,4 +67,4 @@ async function daily(date, onProgress) {
   return { settled, learned, collected, forecasted };
 }
 
-module.exports = { getRepos, setRepos, dayRange, collect, forecast, settle, learn, daily };
+module.exports = { getRepos, setRepos, dayRange, collect, forecast, forecastLiveBaseline, settle, learn, daily };
