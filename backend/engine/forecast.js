@@ -175,7 +175,7 @@ function forecastMatch(match, { repos, ratings, params, health = {} }) {
   const core = computeCore(ctx);
 
   // Matriz final coherente con el ensamble
-  const matrix = rescaleMatrix(core.dcMatrix, core.final1X2);
+  let matrix = rescaleMatrix(core.dcMatrix, core.final1X2);
   const goals = marketsFromMatrix(matrix);
   const corners = cornersForecast(home, away, h2h);
   const cards = cardsForecast(home, away, h2h);
@@ -189,8 +189,12 @@ function forecastMatch(match, { repos, ratings, params, health = {} }) {
   const c1 = { 1: calibrate(params, '1X2', raw['1X2'][1]), X: calibrate(params, '1X2', raw['1X2'].X), 2: calibrate(params, '1X2', raw['1X2'][2]) };
   const s1 = c1[1] + c1.X + c1[2];
   const p1X2 = { 1: c1[1] / s1, X: c1.X / s1, 2: c1[2] / s1 };
-  const over = Object.fromEntries(Object.entries(raw.OU.over).map(([l, p]) => [l, calibrate(params, 'OU', p)]));
-  const bttsYes = calibrate(params, 'BTTS', raw.BTTS.yes);
+  // Calibrate 1X2 by reweighting the joint matrix. Independent OU/BTTS calibration
+  // is not deployed until a joint calibration is available; marginals must agree with combinations.
+  matrix=rescaleMatrix(matrix,p1X2);
+  const coherent=marketsFromMatrix(matrix);
+  const over=coherent.over;
+  const bttsYes=coherent.btts;
   const cOver = raw.CORNERS ? Object.fromEntries(Object.entries(raw.CORNERS).map(([l, p]) => [l, calibrate(params, 'CORNERS', p)])) : null;
   const kOver = raw.CARDS ? Object.fromEntries(Object.entries(raw.CARDS).map(([l, p]) => [l, calibrate(params, 'CARDS', p)])) : null;
 
@@ -199,11 +203,11 @@ function forecastMatch(match, { repos, ratings, params, health = {} }) {
     DC: { '1X': p1X2[1] + p1X2.X, X2: p1X2.X + p1X2[2], 12: p1X2[1] + p1X2[2] },
     OU: { over },
     BTTS: { yes: bttsYes, no: 1 - bttsYes },
-    TEAM_OU: goals.teamOver,
+    TEAM_OU: coherent.teamOver,
     CORNERS: cOver ? { over: cOver, expected: corners.expected } : null,
     CARDS: kOver ? { over: kOver, expected: cards.expected } : null,
   };
-  const calibratedMarkets = Object.keys(params.calibration || {});
+  const calibratedMarkets = Object.keys(params.calibration || {}).filter(m=>!['OU','BTTS'].includes(m));
 
   // --- Comparador de modelos
   const modelRows = [
@@ -245,8 +249,8 @@ function forecastMatch(match, { repos, ratings, params, health = {} }) {
     lambdas: roundDeep(core.lambdas),
     xgLambdas: core.xgLambdas ? roundDeep(core.xgLambdas) : null,
     bivariateLambda3: round(core.biv.lambda3, 3),
-    expectedGoals: roundDeep(goals.expectedGoals),
-    topScores: goals.topScores.map((s) => ({ ...s, p: round(s.p, 4) })),
+    expectedGoals: roundDeep(coherent.expectedGoals),
+    topScores: coherent.topScores.map((s) => ({ ...s, p: round(s.p, 4) })),
     scoreMatrix: matrix.map((r) => r.map((p) => round(p, 6))),
     elo: eh && ea && core.elo ? { home: roundDeep(eh), away: roundDeep(ea) } : null,
     corners: roundDeep(corners),
