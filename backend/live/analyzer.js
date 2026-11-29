@@ -1,0 +1,183 @@
+'use strict';
+
+/**
+ * Motor LIVE: distribuciones condicionadas al marcador y tiempo restante.
+ * Modelo heurístico Poisson residual; todavía no calibrado con backtests live.
+ * No convierte datos ausentes en estadísticas supuestas.
+ */
+const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+const finite = (x) => Number.isFinite(Number(x)) ? Number(x) : null;
+
+function poisson(lambda, max = 12) {
+  const p = Array(max + 1).fill(0);
+  p[0] = Math.exp(-lambda);
+  for (let k = 1; k <= max; k++) p[k] = p[k - 1] * lambda / k;
+  p[max] += Math.max(0, 1 - p.reduce((a, b) => a + b, 0));
+  return p;
+}
+function sum(p, from = 0) { return p.slice(from).reduce((a, b) => a + b, 0); }
+function grade(score) { return score >= 85 ? 'A' : score >= 75 ? 'B' : score >= 65 ? 'C' : score >= 50 ? 'D' : 'E'; }
+
+function normalizeStats(raw = {}) {
+  const out = {};
+  for (const k of ['homeXg','awayXg','homeShots','awayShots','homeSot','awaySot','homeCorners','awayCorners','homePossession','awayPossession','homeRed','awayRed','homeYellow','awayYellow']) {
+    out[k] = finite(raw[k]);
+  }
+  out.available = raw.available === true || Object.values(out).some((v) => v !== null);
+  return out;
+}
+
+function convolve(a, b) {
+  const out = Array(a.length + b.length - 1).fill(0);
+  for (let i = 0; i < a.length; i++) for (let j = 0; j < b.length; j++) out[i + j] += a[i] * b[j];
+  return out;
+}
+function getProbability(probabilities, market, selection, line = 0) {
+  if (market === '1X2') return probabilities['1X2']?.[selection] ?? null;
+  if (market === 'OU') return probabilities.OU?.[String(line)]?.[selection] ?? null;
+  if (market === 'BTTS') return probabilities.BTTS?.[selection] ?? null;
+  if (market === 'NEXT_GOAL') return probabilities.NEXT_GOAL?.[selection] ?? null;
+  return null;
+}
+
+function analyzeLive(input = {}) {
+  const minute = finite(input.minute);
+  const homeGoals = finite(input.homeGoals);
+  const awayGoals = finite(input.awayGoals);
+  const baseHome = finite(input.baselineLambdas?.home);
+  const baseAway = finite(input.baselineLambdas?.away);
+  const errors = [];
+  if (minute === null || minute < 0 || minute > 120) errors.push('Minuto inválido (0–120).');
+  if (homeGoals === null || awayGoals === null || homeGoals < 0 || awayGoals < 0 || !Number.isInteger(homeGoals) || !Number.isInteger(awayGoals)) errors.push('Marcador inválido.');
+  if (baseHome === null || baseAway === null || baseHome <= 0 || baseAway <= 0 || baseHome > 5 || baseAway > 5) errors.push('Se necesitan lambdas prepartido válidas para ambos equipos (0–5).');
+  if (errors.length) return { status: 'insufficient', errors, entries: [], probabilities: null };
+
+  const stats = normalizeStats(input.stats);
+  const incidents = Array.isArray(input.incidents) ? input.incidents : [];
+  const isHalfTime = input.period === 'halftime' || input.period === 'HT';
+  const remainingFraction = isHalfTime ? 0.5 : clamp((90 - minute) / 90, 0, 1);
+  if (remainingFraction <= 0) {
+    return { status: 'insufficient', errors: ['El tiempo reglamentario terminó. No se extrapola tiempo extra ni tanda de penales.'], entries: [], probabilities: null };
+  }
+
+  const baselineTotal = baseHome + baseAway;
+  const baselineHomeShare = baseHome / baselineTotal;
+  let homeShare = baselineHomeShare;
+  let totalPace = 1;
+  const factors = [];
+
+  if (stats.homeXg !== null && stats.awayXg !== null) {
+    const xgTotal = stats.homeXg + stats.awayXg;
+    if (xgTotal > 0.05) {
+      const xgShare = stats.homeXg / xgTotal;
+      homeShare = 0.65 * homeShare + 0.35 * xgShare;
+      if (minute >= 15) {
+        const expectedXgToNow = baselineTotal * (minute / 90) * 0.92;
+        const observedPace = clamp(xgTotal / Math.max(0.15, expectedXgToNow), 0.65, 1.45);
+        totalPace = 0.65 + 0.35 * observedPace;
+        factors.push({ key: 'xg_pace', label: 'Ritmo de xG', impact: observedPace - 1, evidence: 'xG ' + stats.homeXg.toFixed(2) + '–' + stats.awayXg.toFixed(2) });
+      }
+      factors.push({ key: 'xg_share', label: 'Distribución de xG', impact: xgShare - baselineHomeShare, evidence: Math.round(xgShare * 100) + '% del xG para local' });
+    }
+  }
+
+  if (stats.homeSot !== null && stats.awaySot !== null && stats.homeSot + stats.awaySot > 0) {
+    const share = stats.homeSot / (stats.homeSot + stats.awaySot);
+    homeShare = 0.82 * homeShare + 0.18 * share;
+    factors.push({ key: 'shots_on_target', label: 'Tiros a puerta', impact: share - baselineHomeShare, evidence: stats.homeSot + '–' + stats.awaySot });
+  } else if (stats.homeShots !== null && stats.awayShots !== null && stats.homeShots + stats.awayShots > 0) {
+    const share = stats.homeShots / (stats.homeShots + stats.awayShots);
+    homeShare = 0.9 * homeShare + 0.1 * share;
+    factors.push({ key: 'shots', label: 'Remates', impact: share - baselineHomeShare, evidence: stats.homeShots + '–' + stats.awayShots });
+  }
+  if (stats.homePossession !== null && stats.awayPossession !== null) {
+    const total = stats.homePossession + stats.awayPossession;
+    if (total > 0) homeShare = 0.94 * homeShare + 0.06 * (stats.homePossession / total);
+  }
+
+  const redHome = stats.homeRed ?? incidents.filter((i) => i.type === 'red_card' && i.side === 'home').length;
+  const redAway = stats.awayRed ?? incidents.filter((i) => i.type === 'red_card' && i.side === 'away').length;
+  if (redHome > 0) { homeShare *= 0.78 ** redHome; factors.push({ key: 'red_home', label: 'Expulsión local', impact: -0.12, evidence: redHome + ' roja(s)' }); }
+  if (redAway > 0) { homeShare /= 0.78 ** redAway; factors.push({ key: 'red_away', label: 'Expulsión visitante', impact: 0.12, evidence: redAway + ' roja(s)' }); }
+  homeShare = clamp(homeShare, 0.12, 0.88);
+
+  const lateGameDampening = minute >= 80 ? 0.92 : 1;
+  const remainingTotal = baselineTotal * remainingFraction * totalPace * lateGameDampening;
+  const lambdaHome = clamp(remainingTotal * homeShare, 0.005, 3.5);
+  const lambdaAway = clamp(remainingTotal * (1 - homeShare), 0.005, 3.5);
+  const ph = poisson(lambdaHome), pa = poisson(lambdaAway);
+  let pHome = 0, pDraw = 0, pAway = 0;
+  for (let h = 0; h < ph.length; h++) for (let a = 0; a < pa.length; a++) {
+    const diff = homeGoals + h - awayGoals - a;
+    const p = ph[h] * pa[a];
+    if (diff > 0) pHome += p; else if (diff === 0) pDraw += p; else pAway += p;
+  }
+  const probabilities = {
+    '1X2': { '1': pHome, X: pDraw, '2': pAway },
+    OU: {},
+    BTTS: {
+      yes: (homeGoals > 0 ? 1 : 1 - ph[0]) * (awayGoals > 0 ? 1 : 1 - pa[0]),
+      no: 1 - (homeGoals > 0 ? 1 : 1 - ph[0]) * (awayGoals > 0 ? 1 : 1 - pa[0]),
+    },
+    NEXT_GOAL: {
+      '1': lambdaHome + lambdaAway > 0 ? (1 - Math.exp(-(lambdaHome + lambdaAway))) * lambdaHome / (lambdaHome + lambdaAway) : 0,
+      X: Math.exp(-(lambdaHome + lambdaAway)),
+      '2': lambdaHome + lambdaAway > 0 ? (1 - Math.exp(-(lambdaHome + lambdaAway))) * lambdaAway / (lambdaHome + lambdaAway) : 0,
+    },
+  };
+  const totalGoalsDist = convolve(ph, pa);
+  for (const line of [0.5, 1.5, 2.5, 3.5, 4.5, 5.5]) {
+    const target = Math.floor(line - homeGoals - awayGoals) + 1;
+    const over = target <= 0 ? 1 : sum(totalGoalsDist, target);
+    probabilities.OU[String(line)] = { over, under: 1 - over };
+  }
+
+  const now = Math.floor(Date.now() / 1000);
+  const observedAt = finite(input.observedAt) ?? now;
+  const age = Math.max(0, now - observedAt);
+  const statCount = ['homeXg','awayXg','homeShots','awayShots','homeSot','awaySot','homeCorners','awayCorners','homePossession','awayPossession'].filter((k) => stats[k] !== null).length;
+  let qualityScore = 20;
+  if (age <= 45) qualityScore += 25; else if (age <= 90) qualityScore += 18; else if (age <= 180) qualityScore += 10; else if (age <= 300) qualityScore += 4;
+  qualityScore += Math.round(Math.min(25, statCount * 2.5));
+  if (stats.homeXg !== null && stats.awayXg !== null) qualityScore += 10;
+  if (input.minuteEstimated !== true) qualityScore += 10;
+  if (Array.isArray(input.incidents)) qualityScore += 5;
+  qualityScore = clamp(qualityScore, 0, 100);
+
+  const oddsRows = Array.isArray(input.odds) ? input.odds : [];
+  const entries = oddsRows.map((o) => {
+    const odds = finite(o.odds);
+    const line = finite(o.line) ?? 0;
+    const p = getProbability(probabilities, String(o.market), String(o.selection), line);
+    if (!Number.isFinite(odds) || odds <= 1 || p === null || p <= 0 || p >= 1) return null;
+    const implied = 1 / odds;
+    const edge = p - implied;
+    const ev = p * odds - 1;
+    const kelly = clamp((p * odds - 1) / (odds - 1), 0, 1);
+    const reasons = [];
+    if (qualityScore < 65) reasons.push('Calidad de datos inferior a 65/100.');
+    if (minute >= 85) reasons.push('Ventana de tiempo restante demasiado corta.');
+    if (edge < 0.04) reasons.push('Ventaja estimada inferior a 4 puntos porcentuales.');
+    if (ev < 0.03) reasons.push('Valor esperado inferior al 3%.');
+    if (statCount < 4) reasons.push('Estadísticas en vivo insuficientes.');
+    return { market: o.market, selection: o.selection, line, odds, probability: p, impliedProbability: implied, edge, expectedValue: ev,
+      quarterKelly: kelly * 0.25, status: reasons.length ? 'NO_ENTRY' : 'CANDIDATE', reasons, qualityScore };
+  }).filter(Boolean).sort((a, b) => b.expectedValue - a.expectedValue);
+
+  const noEntryReasons = [];
+  if (qualityScore < 65) noEntryReasons.push('Calidad de datos insuficiente.');
+  if (minute >= 85) noEntryReasons.push('Minuto demasiado avanzado para emitir una señal.');
+  if (!oddsRows.length) noEntryReasons.push('Añade cuotas actuales verificadas para calcular valor esperado.');
+  if (statCount < 4) noEntryReasons.push('Faltan estadísticas en vivo; no se habilitan candidatos.');
+  const incidentsSummary = incidents.slice(-8).map((i) => ({ type: i.type, minute: i.minute ?? null, side: i.side ?? null, player: i.player ?? null, detail: i.detail ?? null }));
+  return {
+    status: 'ok', model: 'LIVE_POISSON_RESIDUAL_v1', calibratedLive: false, minute, period: input.period || 'unknown',
+    score: { home: homeGoals, away: awayGoals }, baselineLambdas: { home: baseHome, away: baseAway },
+    remainingLambdas: { home: lambdaHome, away: lambdaAway }, remainingFraction, probabilities,
+    quality: { score: qualityScore, grade: grade(qualityScore), ageSeconds: age, statCount },
+    factors, incidents: incidentsSummary, entries, noEntryReasons,
+    disclaimer: 'Estimación heurística no calibrada con históricos live. No es una instrucción para apostar; no se ejecutan apuestas.',
+  };
+}
+
+module.exports = { analyzeLive, poisson, normalizeStats, getProbability };
