@@ -14,7 +14,7 @@ backend/
     index.js              registro de proveedores
   collectors/             ── Recolección ── fixtures, historical (equipos, stats, H2H, clasificaciones), results
   analyzers/              ── Analytics Engine ── teamForm, h2h, goals, corners, cards, countModel, results, valuebets
-  models/                 ── Modelos ── poisson (+Dixon-Coles), elo, weighted
+  live/                   ── Motor live residual (Poisson condicionado, filtros EV/calidad) ──\n  models/                 ── Modelos ── poisson (+Dixon-Coles), elo, weighted
   engine/                 ── Forecast/Reporting Engine ── forecast, combinations, ranking, quality, explain, markets
   validation/             ── Validation Engine ── settle, metrics, failureAnalysis
   learning/               ── Learning Engine ── weights (ensamble, ρ), params
@@ -35,7 +35,7 @@ docs/
 ## Flujo diario
 
 ```
-settle  → refresca partidos terminados → liquida predicciones → análisis post-partido
+live    → proveedor: eventos en juego → marcador/minuto/estadísticas/incidencias → modelo residual → registro simulado\nsettle  → refresca partidos terminados → liquida predicciones → análisis post-partido
 learn   → pesos del ensamble (Brier) y ρ Dixon-Coles (MV), encogidos hacia los valores por defecto
 collect → partidos del día → últimos N de cada equipo → estadísticas → H2H → clasificación → cuotas
 forecast→ para cada partido NO iniciado: perfiles → λ → matriz DC → Elo → ponderado → ensamble →
