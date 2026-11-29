@@ -66,7 +66,8 @@ class SofascoreProvider extends BaseProvider {
 
   async getMatchIncidents(matchId) {
     const json = await this.get(`/event/${map.ids.native(matchId)}/incidents`);
-    return json ? map.mapIncidents(json) : [];
+    if (!Array.isArray(json?.incidents)) throw new Error('Incidencias no disponibles');
+    return map.mapIncidents(json);
   }
 
   async getH2H(match) {
