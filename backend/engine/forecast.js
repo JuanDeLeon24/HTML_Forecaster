@@ -441,9 +441,8 @@ function runForecasts(fromSec, toSec, { repos, now = Math.floor(Date.now() / 100
 }
 
 /**
- * Calcula intervalo de confianza al 95% (CI95) a partir de las probabilidades de los submodelos.
- * Usa distribución t de Student para muestras pequeñas (<30) y normal para muestras grandes.
- * Devuelve { mean, stdDev, ci95: [low, high], ci95Width, bootstrapError, n }
+ * Descriptive model dispersion: mean ± one sample standard deviation.
+ * Legacy field names retained for compatibility; this is NOT a statistical CI95.
  */
 function ci95(probs) {
   const ps = probs.filter((p) => Number.isFinite(p) && p >= 0 && p <= 1);
@@ -467,7 +466,7 @@ function ci95(probs) {
   };
 }
 
-/** Nivel de confianza basado en el ancho del CI95. */
+/** Categoría descriptiva de dispersión, no nivel de confianza estadístico. */
 function ci95Level(width) {
   if (width === null || width === undefined) return 'unknown';
   if (width <= 0.08) return 'low_dispersion';      // ±4% o menos
