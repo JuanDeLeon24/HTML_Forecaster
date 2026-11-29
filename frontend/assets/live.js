@@ -21,7 +21,7 @@ HF.pages.live = function(root) {
     '<label class="text-xs muted">Lambda prepartido visitante<input class="w-full mt-1" type="number" id="live-lambda-away" min="0.01" max="5" step="0.01" placeholder="Ej. 1.10"></label>' +
     '<label class="text-xs muted">Media prepartido corners<input class="w-full mt-1" type="number" id="live-base-corners" min="0.1" max="30" step="0.1" placeholder="Automática si existe"></label>' +
     '<label class="text-xs muted">Media prepartido tarjetas<input class="w-full mt-1" type="number" id="live-base-cards" min="0.1" max="20" step="0.1" placeholder="Automática si existe"></label></div>' +
-    '<div class="border-t pt-3" style="border-color:var(--border)"><div class="flex justify-between items-center"><b class="text-sm">Cuotas actuales (decimales)</b><span class="text-xs muted">Ingresa solo cuotas verificadas</span></div><div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-2">' +
+    '<div class="border-t pt-3" style="border-color:var(--border)"><div class="flex justify-between items-center"><b class="text-sm">Cuotas IN-PLAY verificadas (decimales)</b><span class="text-xs muted">No se copian automáticamente las cuotas de referencia del proveedor</span></div><div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-2">' +
     '<label class="text-xs muted">Local 1<input type="number" min="1.01" step="0.01" id="odd-1" class="w-full mt-1" placeholder="Cuota"></label>' +
     '<label class="text-xs muted">Empate X<input type="number" min="1.01" step="0.01" id="odd-X" class="w-full mt-1" placeholder="Cuota"></label>' +
     '<label class="text-xs muted">Visitante 2<input type="number" min="1.01" step="0.01" id="odd-2" class="w-full mt-1" placeholder="Cuota"></label>' +
