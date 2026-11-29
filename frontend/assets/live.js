@@ -87,7 +87,7 @@ HF.pages.live = function(root) {
       var oddsMap = { '1X2|1|0':'odd-1', '1X2|X|0':'odd-X', '1X2|2|0':'odd-2', 'OU|over|2.5':'odd-over', 'OU|under|2.5':'odd-under', 'BTTS|yes|0':'odd-btts', 'BTTS|no|0':'odd-btts-no', 'NEXT_GOAL|1|0':'odd-next-1', 'NEXT_GOAL|2|0':'odd-next-2', 'NEXT_GOAL|X|0':'odd-next-X', 'DC|1X|0':'odd-1X', 'DC|X2|0':'odd-X2', 'DC|12|0':'odd-12', 'TEAM_OU|home|0.5':'odd-team-home', 'TEAM_OU|away|0.5':'odd-team-away', 'CORNERS|over|8.5':'odd-corners', 'CORNERS|under|8.5':'odd-corners-under', 'CARDS|over|3.5':'odd-cards', 'CARDS|under|3.5':'odd-cards-under' };
       d.liveOdds.forEach(function(o) { var id = oddsMap[o.market + '|' + o.selection + '|' + Number(o.line || 0)]; if (id && o.odds > 1 && !$(id).dataset.manual) $(id).value = o.odds; });
     }
-    $('live-freshness').textContent = 'Datos recibidos ' + HF.dateTime(d.fetchedAt) + (m.minuteEstimated ? ' · minuto aproximado' : ' · minuto del proveedor');
+    $('live-freshness').textContent = 'Datos recibidos ' + HF.dateTime(d.fetchedAt) + (m.minuteEstimated ? ' · minuto aproximado' : ' · minuto del proveedor') + (d.liveOdds && d.liveOdds.length ? ' · ' + d.liveOdds.length + ' cuotas del proveedor: verifica que sean de mercado en vivo' : ' · sin cuotas del proveedor; introduce precios en vivo verificados');
   }
 
   async function fetchDetail() {
@@ -148,7 +148,7 @@ HF.pages.live = function(root) {
       '<div class="grid grid-cols-2 md:grid-cols-4 gap-2">' +
       [['Gana local',p['1X2']['1']],['Empate',p['1X2'].X],['Gana visitante',p['1X2']['2']],['Over 2.5 final',p.OU['2.5'].over]].map(function(x) { return '<div class="kpi"><div class="l">' + x[0] + '</div><div class="v num">' + pct(x[1]) + '</div></div>'; }).join('') + '</div>' +
       '<div class="grid grid-cols-2 md:grid-cols-3 gap-2">' +
-      [['BTTS sí',p.BTTS.yes],['Próximo gol local',p.NEXT_GOAL['1']],['Próximo gol visitante',p.NEXT_GOAL['2']]].map(function(x) { return '<div class="rounded-lg p-3" style="background:var(--panel-2)"><div class="text-xs muted">' + x[0] + '</div><b class="text-lg num">' + pct(x[1]) + '</b></div>'; }).join('') + '</div>' +
+      [['BTTS sí',p.BTTS.yes],['Local +0.5 goles',p.TEAM_OU.home['0.5'].over],['Visitante +0.5 goles',p.TEAM_OU.away['0.5'].over],['Próximo gol local',p.NEXT_GOAL['1']],['Próximo gol visitante',p.NEXT_GOAL['2']],['Sin más goles',p.NEXT_GOAL.X]].map(function(x) { return '<div class="rounded-lg p-3" style="background:var(--panel-2)"><div class="text-xs muted">' + x[0] + '</div><b class="text-lg num">' + pct(x[1]) + '</b></div>'; }).join('') + '</div>' +
       '<div><b class="text-sm">Goles esperados restantes</b><div class="text-sm num mt-1">' + fmt(a.remainingLambdas.home) + ' local · ' + fmt(a.remainingLambdas.away) + ' visitante</div></div>' +
       '<div class="grid grid-cols-2 gap-2">' +
       '<div class="rounded-lg p-3" style="background:var(--panel-2)"><div class="text-xs muted">Corners proyectados al final</div><b class="text-lg num">' + (a.countProjections.corners ? fmt(a.countProjections.corners.projectedFinal,1) : 'Sin base') + '</b><div class="text-xs muted">Over 8.5: ' + (p.CORNERS ? pct(p.CORNERS['8.5'].over) : '—') + '</div></div>' +
