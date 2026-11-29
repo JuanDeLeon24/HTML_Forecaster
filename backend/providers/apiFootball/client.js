@@ -45,11 +45,14 @@ class ApiFootballProvider extends BaseProvider {
       round: f.league?.round ?? null,
       startTime: f.fixture.timestamp,
       status,
+      livePeriod: ['1H','2H','HT'].includes(f.fixture?.status?.short) ? f.fixture.status.short : null,
+      liveMinute: f.fixture?.status?.short === 'HT' ? 45 : f.fixture?.status?.elapsed ?? null,
+      minuteEstimated: false,
       home: this._mapTeam(f.teams.home), away: this._mapTeam(f.teams.away),
-      homeGoals: finished ? (f.goals?.home ?? null) : null,
-      awayGoals: finished ? (f.goals?.away ?? null) : null,
-      homeGoalsHt: finished && f.score?.halftime?.home !== null ? f.score.halftime.home : null,
-      awayGoalsHt: finished && f.score?.halftime?.away !== null ? f.score.halftime.away : null,
+      homeGoals: finished ? (f.score?.fulltime?.home ?? null) : status === 'inprogress' ? f.goals?.home ?? null : null,
+      awayGoals: finished ? (f.score?.fulltime?.away ?? null) : status === 'inprogress' ? f.goals?.away ?? null : null,
+      homeGoalsHt: finished && f.score?.halftime?.home != null ? f.score.halftime.home : null,
+      awayGoalsHt: finished && f.score?.halftime?.away != null ? f.score.halftime.away : null,
       referee: f.fixture?.referee ?? null,
     };
   }
