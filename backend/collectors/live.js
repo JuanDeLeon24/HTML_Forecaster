@@ -55,7 +55,7 @@ async function captureOne({provider,repos,matchId}){
     if(!first||first.id!==matchId||validateMatch(first).length)throw new Error('Partido no confirmado por su fuente');
     if(first.status!=='inprogress'){
       if(!repos.upsertMatch(first))throw new Error('Partido inválido');
-      if(first.status==='finished')settleFinished(repos,first,await finalStats(provider,first));
+      if(first.status==='finished'){repos.observeLiveFinal(first);settleFinished(repos,first,await finalStats(provider,first));}
       return null;
     }
     const [raw,events]=await Promise.all([
@@ -84,7 +84,7 @@ async function refreshLive({provider,repos,date}){
   if(existing?.value&&nowSec()-existing.at<20)return existing.value;
   const task=(async()=>{
     const [from,to]=dayRange(date), now=nowSec(), all=repos.matchesBetween(from,to);
-    const matches=all.filter(m=>m.status==='inprogress'||m.status==='notstarted'&&Math.abs(m.start_time-now)<=1800);
+    const matches=all.filter(m=>m.status==='inprogress'||m.status==='notstarted'&&m.start_time<=now+300&&m.start_time>=now-10800);
     const summary={total:all.length,refreshed:0,inProgress:0,errors:0};
     const live=[];
     for(const m of matches){
@@ -101,7 +101,7 @@ async function settlePendingLive({provider,repos}){
   const ids=[...new Set(repos.observedOpenLiveBets().map(b=>b.match_id))];
   let settled=0,errors=0;
   for(const id of ids){
-    try{const m=await provider.getMatch(id);if(m&&m.id===id&&!validateMatch(m).length&&repos.upsertMatch(m))settled+=settleFinished(repos,m,await finalStats(provider,m));}
+    try{const m=await provider.getMatch(id);if(m&&m.id===id&&!validateMatch(m).length&&repos.upsertMatch(m)){if(m.status==='finished')repos.observeLiveFinal(m);settled+=settleFinished(repos,m,await finalStats(provider,m));}}
     catch(e){errors++;}
   }
   return {settled,errors};
