@@ -356,9 +356,9 @@ function createRepositories(db) {
 
   // ---------------------------------------------------------------- seguimiento LIVE (modo papel; no ejecuta apuestas reales)
   function createLiveEntry(entry) {
-    const r = db.run(\`INSERT INTO live_entries(match_id, created_at, minute, home_goals, away_goals, market, selection, line,
+    const r = db.run(`INSERT INTO live_entries(match_id, created_at, minute, home_goals, away_goals, market, selection, line,
       odds, probability, edge, expected_value, quality_score, stake_units, snapshot_json)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)\`,
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     entry.matchId, nowSec(), entry.minute, entry.homeGoals, entry.awayGoals, entry.market, entry.selection, entry.line ?? 0,
     entry.odds, entry.probability, entry.edge, entry.expectedValue, entry.qualityScore, entry.stakeUnits, JSON.stringify(entry.snapshot));
     return getLiveEntry(Number(r.lastInsertRowid));
@@ -368,10 +368,10 @@ function createRepositories(db) {
     return r ? { ...r, snapshot: JSON.parse(r.snapshot_json) } : null;
   }
   function liveEntries(limit = 100) {
-    return db.all(\`SELECT e.*, m.tournament_name, ht.name AS home_name, at.name AS away_name
+    return db.all(`SELECT e.*, m.tournament_name, ht.name AS home_name, at.name AS away_name
       FROM live_entries e JOIN matches m ON m.id=e.match_id
       JOIN teams ht ON ht.id=m.home_team_id JOIN teams at ON at.id=m.away_team_id
-      ORDER BY e.created_at DESC LIMIT ?\`, limit).map((r) => ({ ...r, snapshot: JSON.parse(r.snapshot_json) }));
+      ORDER BY e.created_at DESC LIMIT ?`, limit).map((r) => ({ ...r, snapshot: JSON.parse(r.snapshot_json) }));
   }
   function settleLiveEntry(id, result) {
     const entry = getLiveEntry(id);
