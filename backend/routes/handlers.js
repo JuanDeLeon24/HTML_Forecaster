@@ -152,7 +152,7 @@ const routes = [
     for (const m of live || []) {
       if (m.status !== 'inprogress') continue;
       if (!repos.upsertMatch(m)) continue;
-      const f = repos.latestForecast(m.id);
+      const f = repos.latestForecast(m.id) || services.forecastLiveBaseline(m.id);
       matches.push({
         id: m.id, provider: m.provider, tournament: m.tournament?.name ?? null, category: m.tournament?.category ?? null,
         startTime: m.startTime, status: m.status, statusDescription: m.statusDescription ?? null,
@@ -178,7 +178,7 @@ const routes = [
       ]);
       repos.saveStats(params.matchId, stats, { source: provider.name });
       repos.saveIncidents(params.matchId, incidents);
-      const f = repos.latestForecast(params.matchId);
+      const f = repos.latestForecast(params.matchId) || services.forecastLiveBaseline(params.matchId);
       return {
         match: {
           id: match.id, status: match.status, startTime: match.start_time, minute: fresh?.liveMinute ?? null,
