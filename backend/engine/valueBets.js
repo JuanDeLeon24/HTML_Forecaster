@@ -21,13 +21,15 @@ function evaluateValue({ leg, probability, odds, implied, impliedNoVig, overroun
   const fractional = kelly * params.kellyFraction;
   const stake = Math.min(params.bankroll * fractional, params.bankroll * params.maxStakePct);
   const reasons = [];
+  if(!Number.isFinite(p)||p<0||p>1||!Number.isFinite(odds)||odds<=1||odds>1000||!Number.isFinite(confidence)) reasons.push('datos inválidos');
+  if(!Number.isFinite(impliedNoVig)||!Number.isFinite(overround)) reasons.push('mercado incompleto o sin margen verificable');
   if (ev <= 0) reasons.push('EV no positivo');
   else if (edge < params.minEdge) reasons.push(`edge ${(edge * 100).toFixed(1)}% < ${(params.minEdge * 100).toFixed(0)}%`);
   if (confidence < params.minValueConfidence) reasons.push(`confianza ${confidence} < ${params.minValueConfidence}`);
   if (health && health.n >= 100 && ((health.brierSkill !== null && health.brierSkill < 0) || (health.ece !== null && health.ece > 0.06))) reasons.push('mercado mal calibrado históricamente');
-  if (overround !== null && overround > params.maxOverround) reasons.push(`margen de la casa ${(overround * 100).toFixed(1)}% (poca liquidez)`);
+  if (overround !== null && overround > params.maxOverround) reasons.push(`margen de la casa ${(overround * 100).toFixed(1)}% (margen elevado)`);
   // CLV muy negativo: el mercado se movió claramente en contra de nuestra selección
-  if (clv !== null && clv < -0.05) reasons.push(`CLV negativo ${(clv * 100).toFixed(1)}%: cuota cerró en contra`);
+  if (Number.isFinite(clv) && clv < -0.05) reasons.push(`CLV negativo ${(clv * 100).toFixed(1)}%: cuota cerró en contra`);
   return {
     ...leg, probability: p, odds, closingOdds, implied, closingImplied, impliedNoVig, closingImpliedNoVig, clv, edge, ev, evPositive: ev > 0, kelly, kellyFractional: fractional,
     stake: reasons.length ? 0 : Math.round(stake * 100) / 100, confidence, accepted: reasons.length === 0, discardReason: reasons.join('; ') || null,
