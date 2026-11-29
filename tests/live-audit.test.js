@@ -15,7 +15,8 @@ const base={status:'inprogress',home_goals:0,away_goals:0,liveMinute:55,livePeri
 const stats={available:1,home_xg:.7,away_xg:.3,home_sot:3,away_sot:1,home_corners:4,away_corners:2,home_yellow:1,away_yellow:1,home_red:0,away_red:0};
 test('LIVE clock: no scheduled clock, no invalid period, no unknown added time',()=>{
   assert.equal(estimateMinute({...base,liveMinute:null}),null);
-  assert.equal(estimateMinute({...base,livePeriod:'HT',liveMinute:84}),45);
+  assert.equal(estimateMinute({...base,livePeriod:'HT',liveMinute:84}),null);
+  assert.equal(estimateMinute({...base,livePeriod:'HT',liveMinute:45}),45);
   assert.equal(estimateMinute({...base,livePeriod:'1H',liveMinute:84}),null);
   assert.equal(estimateMinute({...base,liveMinute:90}),null);
   assert.equal(estimateMinute({...base,livePeriod:'ET'}),null);
@@ -25,6 +26,7 @@ test('LIVE probabilities, DC overlap, monotonic totals, score state, symmetry',(
   const a=analyzeLive(base,stats,[],forecast);
   assert.ok(Math.abs(Object.values(a.probabilities['1X2']).reduce((x,y)=>x+y,0)-1)<1e-10);
   assert.ok(Math.abs(Object.values(a.probabilities.DC).reduce((x,y)=>x+y,0)-2)<1e-10);
+  assert.ok(Math.abs(Object.values(a.probabilities.NEXT_GOAL).reduce((x,y)=>x+y,0)-1)<1e-10);
   assert.ok(a.probabilities.over['1.5']>=a.probabilities.over['2.5']);
   assert.equal(analyzeLive({...base,home_goals:3},stats,[],forecast).probabilities.over['2.5'],1);
   assert.ok(analyzeLive({...base,home_goals:1},stats,[],forecast).remainingLambdas.away>a.remainingLambdas.away);
