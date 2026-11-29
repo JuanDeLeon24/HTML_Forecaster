@@ -102,7 +102,11 @@ HF.pages.live = function(root) {
       $('live-state').textContent = 'Conectado · ' + HF.dateTime(data.updatedAt);
       $('live-state').className = 'badge q-A';
       renderMatchList();
-      if (state.selected && state.matches.some(function(m) { return m.id === state.selected; })) await fetchDetail();
+      if (state.selected && state.matches.some(function(m) { return m.id === state.selected; })) {
+        const recalculate = !!state.analysis;
+        await fetchDetail();
+        if (recalculate) await runAnalysis();
+      }
       else if (state.matches.length) await selectMatch(state.matches[0].id);
       else { state.selected = null; state.detail = null; $('live-match').innerHTML = '<div class="empty">No hay partidos en curso.</div>'; }
     } catch (e) {
