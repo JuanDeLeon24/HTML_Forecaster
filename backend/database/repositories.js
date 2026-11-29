@@ -212,6 +212,25 @@ function createRepositories(db) {
     });
   }
 
+  function preKickoffForecast(matchId, kickoff) {
+    const r = db.get('SELECT * FROM forecasts WHERE match_id=? AND created_at<? ORDER BY created_at DESC,id DESC LIMIT 1',matchId,kickoff);
+    return r ? parseForecast(r) : null;
+  }
+  function saveLiveSnapshot(matchId, capturedAt, forecastId, payload) {
+    const r=db.run('INSERT INTO live_snapshots(match_id,captured_at,forecast_id,payload_json) VALUES(?,?,?,?)',matchId,capturedAt,forecastId??null,JSON.stringify(payload));
+    return Number(r.lastInsertRowid);
+  }
+  function liveSnapshot(id) {
+    const r=db.get('SELECT * FROM live_snapshots WHERE id=?',id);
+    return r?{...r,payload:JSON.parse(r.payload_json)}:null;
+  }
+  function saveLiveQuote(q) {
+    return db.run('INSERT INTO live_quote_observations(snapshot_id,bet_id,observed_at,source,market,selection,line,odds,provenance) VALUES(?,?,?,?,?,?,?,?,?)',q.snapshotId,q.betId,q.observedAt,q.source,q.market,q.selection,q.line,q.odds,'manual_unverified');
+  }
+  function getLiveBet(id) {return db.get('SELECT * FROM live_bets WHERE id=?',id);}
+  function liveBetHistory(limit=100,offset=0,matchId=null) {
+    return db.all('SELECT l.*,ht.name AS home_name,at.name AS away_name, q.provenance FROM live_bets l JOIN matches m ON m.id=l.match_id JOIN teams ht ON ht.id=m.home_team_id JOIN teams at ON at.id=m.away_team_id LEFT JOIN live_quote_observations q ON q.bet_id=l.id WHERE (? IS NULL OR l.match_id=?) ORDER BY l.created_at DESC,l.id DESC LIMIT ? OFFSET ?',matchId,matchId,limit,offset);
+  }
   function latestForecast(matchId) {
     const r = db.get('SELECT * FROM forecasts WHERE match_id=? AND is_latest=1', matchId);
     return r ? parseForecast(r) : null;
@@ -372,8 +391,13 @@ function createRepositories(db) {
     return db.all('SELECT * FROM live_bets WHERE outcome IS NULL ORDER BY created_at DESC');
   }
 
-  function settleLiveBet(id, outcome, profit) {
-    db.run('UPDATE live_bets SET outcome=?, profit=?, settled_at=? WHERE id=?', outcome, profit, nowSec(), id);
+  function settleLiveBet(id, outcome) {
+    if(![0,1,2].includes(outcome)) throw new Error('Resultado inválido');
+    const bet=getLiveBet(id);
+    if(!bet || bet.outcome!==null) return null;
+    const profit=outcome===1?bet.stake*(bet.odds-1):outcome===0?-bet.stake:0;
+    const result=db.run('UPDATE live_bets SET outcome=?, profit=?, settled_at=? WHERE id=? AND outcome IS NULL',outcome,profit,nowSec(),id);
+    return Number(result.changes)===1?getLiveBet(id):null;
   }
 
   function liveBetsBetween(fromSec, toSec) {
@@ -466,7 +490,7 @@ function createRepositories(db) {
     picksForForecasts, settledLambdas, settledForecastOutputs, saveModelPredictions, saveValueBets, openValueBets, settleValueBet, applyDailyExposure,
     valueBetsBetween, settledValueBets, modelPredictionsFor, saveEloSnapshot, recordTraining, recordCalibration, recordBacktest, trainingHistory,
     latestCalibration, tournamentsList, teamsSearch, getParam, setParam, allParams, startRun, finishRun, lastRuns, counts,
-    saveLiveBet, openLiveBets, openLiveBetsAll, settleLiveBet, liveBetsBetween, liveBetsForMatch,
+    saveLiveBet, openLiveBets, openLiveBetsAll, settleLiveBet, liveBetsBetween, liveBetsForMatch, preKickoffForecast, saveLiveSnapshot, liveSnapshot, saveLiveQuote, getLiveBet, liveBetHistory,
   };
 }
 
