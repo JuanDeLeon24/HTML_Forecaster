@@ -38,8 +38,8 @@ class FailoverProvider extends BaseProvider {
   _order(args) {
     const text = JSON.stringify(args);
     const idx = this.providers.findIndex((p) => text.includes(`${p.name}:`));
-    if (idx <= 0) return this.providers;
-    return [this.providers[idx], ...this.providers.filter((_, i) => i !== idx)];
+    if (idx < 0) return this.providers;
+    return [this.providers[idx]];
   }
 
   async getScheduledMatches(...a) { return this._try('getScheduledMatches', a); }
