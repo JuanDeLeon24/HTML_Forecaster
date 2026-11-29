@@ -55,6 +55,8 @@ HF.pages.live = function(root) {
       const r=await HF.api('/live-lab');
       if(state.closed)return;
       $('live-lab').innerHTML=r.results.length?'<table class="t"><thead><tr><th>Modelo</th><th>Minutos</th><th>Partidos</th><th>Brier</th><th>Log loss</th><th>Acierto</th></tr></thead><tbody>'+r.results.map(x=>'<tr><td>'+esc(x.model)+'</td><td>'+x.fromMinute+'–'+x.toMinute+'</td><td>'+x.n+'</td><td>'+HF.n(x.brier)+'</td><td>'+HF.n(x.logLoss)+'</td><td>'+fmt(x.accuracy)+'</td></tr>').join('')+'</tbody></table><p class="muted">Evaluación observacional, no calibración ni backtest walk-forward.</p>':'<p class="muted">Sin suficientes partidos finalizados con capturas válidas.</p>';
+      const temporal=r.temporal?.results||[];
+      if(temporal.length)$('live-lab').innerHTML+='<h3>Validación temporal de candidatos (sin promoción)</h3><table class="t"><thead><tr><th>Modelo</th><th>Minuto</th><th>Prueba</th><th>Log loss base</th><th>Log loss candidato</th><th>Estado</th></tr></thead><tbody>'+temporal.map(x=>'<tr><td>'+esc(x.model)+'</td><td>'+x.fromMinute+'</td><td>'+x.testN+'</td><td>'+ (x.rawLogLoss==null?'—':HF.n(x.rawLogLoss))+'</td><td>'+(x.calibratedLogLoss==null?'—':HF.n(x.calibratedLogLoss))+'</td><td>'+esc(x.status)+'</td></tr>').join('')+'</tbody></table>';
     }catch(e){if(!state.closed)$('live-lab').textContent=e.message;}
   }
   async function loadHistory(){
