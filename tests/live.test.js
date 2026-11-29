@@ -214,8 +214,8 @@ test('LIVE: complete 1X2 and over-under prices are normalized without bookmaker 
 test('LIVE: team-goal odds resolve to numeric over/under probabilities and can be de-vigged', () => {
   const r = analyzeLive(healthyInput({
     odds: [
-      { market: 'TEAM_OU', selection: 'home', line: 0.5, odds: 1.5 },
-      { market: 'TEAM_OU', selection: 'home_under', line: 0.5, odds: 2.6 },
+      { market: 'TEAM_OU', selection: 'home', line: 1.5, odds: 2.0 },
+      { market: 'TEAM_OU', selection: 'home_under', line: 1.5, odds: 1.8 },
     ],
   }));
   const entries = r.entries.filter((x) => x.market === 'TEAM_OU');
