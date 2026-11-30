@@ -35,6 +35,10 @@ function createRepositories(db) {
       recordError({ source: m?.provider ?? 'desconocido', endpoint: m?.id ?? null, error: `partido rechazado: ${errors.join('; ')}`, impact: 'el partido no se guarda ni se usa en el análisis' });
       return false;
     }
+    const old=getMatch(m.id);
+    if(old&&(old.provider!==m.provider||old.home_team_id!==m.home.id||old.away_team_id!==m.away.id||
+      (old.status==='finished'&&m.status!=='finished')||
+      (old.status==='inprogress'&&['notstarted','unknown'].includes(m.status))))return false;
     upsertTeam({ ...m.home, provider: m.provider });
     upsertTeam({ ...m.away, provider: m.provider });
     if (m.tournament) upsertTournament({ ...m.tournament, provider: m.provider });
@@ -54,6 +58,7 @@ function createRepositories(db) {
 
   function saveStats(matchId, raw, ctx = {}) {
     const s = sanitizeStats(raw, { source: ctx.source, endpoint: ctx.endpoint ?? `${matchId}/statistics` });
+    if(!s.available&&statsFor(matchId)?.available===1)return;
     const cols = [];
     const vals = [];
     for (const c of STAT_COLS) {
@@ -67,11 +72,15 @@ function createRepositories(db) {
   }
 
   function saveIncidents(matchId, incidents) {
+    if(!Array.isArray(incidents)||incidents.some(i=>!i||typeof i.type!=='string'||(i.minute!=null&&(!Number.isInteger(i.minute)||i.minute<0||i.minute>180))))return false;
+    return db.tx(()=>{
     db.run('DELETE FROM match_incidents WHERE match_id=?', matchId);
     for (const i of incidents) {
       db.run('INSERT INTO match_incidents(match_id,type,minute,side,player,detail) VALUES(?,?,?,?,?,?)',
         matchId, i.type, i.minute ?? null, i.side ?? null, i.player ?? null, i.detail ?? null);
     }
+    return true;
+    });
   }
 
   function linkH2H(matchId, h2hIds) {
@@ -159,7 +168,7 @@ function createRepositories(db) {
       ORDER BY m.start_time DESC LIMIT ?`, homeId, awayId, awayId, homeId, beforeSec, limit);
   }
 
-  function hasStats(matchId) { return !!db.get('SELECT 1 AS x FROM match_stats WHERE match_id=?', matchId); }
+  function hasStats(matchId) { return !!db.get('SELECT 1 AS x FROM match_stats WHERE match_id=? AND available=1', matchId); }
 
   function allFinishedMatches(beforeSec = 2 ** 31) {
     return db.all(`SELECT id, tournament_id, start_time, home_team_id, away_team_id, home_goals, away_goals
@@ -296,14 +305,29 @@ function createRepositories(db) {
   }
 
   function settlePrediction(id, outcome) {
-    if (outcome === null) db.run('UPDATE predictions SET void=1, settled_at=? WHERE id=?', nowSec(), id);
-    else db.run('UPDATE predictions SET outcome=?, settled_at=? WHERE id=?', outcome, nowSec(), id);
+    if(![0,1,null].includes(outcome))throw new Error('Resultado inválido');
+    if (outcome === null) db.run('UPDATE predictions SET void=1, settled_at=? WHERE id=? AND outcome IS NULL AND void=0', nowSec(), id);
+    else db.run('UPDATE predictions SET outcome=?, settled_at=? WHERE id=? AND outcome IS NULL AND void=0', outcome, nowSec(), id);
   }
 
   function setPostAnalysis(forecastId, analysis) {
     db.run('UPDATE forecasts SET post_analysis_json=? WHERE id=?', JSON.stringify(analysis), forecastId);
   }
 
+  // Latest forecast only for display; void rows are visible but never used for learning.
+  function predictionPage({from,to,market,tournamentId,teamId,onlyPicks,limit=100,offset=0}={}){
+    const where=['f.is_latest=1'],args=[];
+    if(from!=null){where.push('m.start_time>=?');args.push(from);}
+    if(to!=null){where.push('m.start_time<?');args.push(to);}
+    if(market){where.push('p.market=?');args.push(market);}
+    if(tournamentId){where.push('m.tournament_id=?');args.push(tournamentId);}
+    if(teamId){where.push('(m.home_team_id=? OR m.away_team_id=?)');args.push(teamId,teamId);}
+    if(onlyPicks)where.push('p.is_pick=1');
+    const join=' FROM predictions p JOIN forecasts f ON f.id=p.forecast_id JOIN matches m ON m.id=p.match_id JOIN teams h ON h.id=m.home_team_id JOIN teams a ON a.id=m.away_team_id WHERE '+where.join(' AND ');
+    const stats=db.get('SELECT COUNT(*) total, COALESCE(SUM(p.void=0 AND p.outcome IS NULL),0) pendientes, COALESCE(SUM(p.void=0 AND p.outcome=1),0) acertadas, COALESCE(SUM(p.void=0 AND p.outcome=0),0) falladas, COALESCE(SUM(p.void=1),0) anuladas'+join,...args);
+    const rows=db.all('SELECT p.*,m.start_time,m.status,m.tournament_name,m.home_goals,m.away_goals,h.name home_name,a.name away_name'+join+' ORDER BY p.created_at DESC,p.id DESC LIMIT ? OFFSET ?',...args,limit,offset);
+    return {rows,stats};
+  }
   /** Predicciones liquidadas con filtros opcionales (para métricas e historial). */
   function settledPredictions({ from, to, market, tournamentId, teamId, onlyPicks, limit } = {}) {
     const where = ['p.outcome IS NOT NULL', 'p.void=0', 'p.created_at < m.start_time'];
@@ -519,7 +543,7 @@ function createRepositories(db) {
     upsertTeam, upsertTournament, upsertMatch, saveStats, saveIncidents, linkH2H, saveStandings, saveOdds, saveHistoricalOdds, historicalOddsFor,
     getMatch, matchesBetween, matchTimesBetween, teamHistory, h2hHistory, hasStats, allFinishedMatches, goalBaseline, xgBaseline, standingFor,
     oddsFor, incidentsFor, statsFor, saveForecast, latestForecast, forecastsBetween, predictionsForForecast,
-    openPredictionMatches, openPredictionsFor, settlePrediction, setPostAnalysis, settledPredictions, history,
+    openPredictionMatches, openPredictionsFor, predictionPage, settlePrediction, setPostAnalysis, settledPredictions, history,
     picksForForecasts, settledLambdas, settledForecastOutputs, saveModelPredictions, saveValueBets, openValueBets, settleValueBet, applyDailyExposure,
     valueBetsBetween, settledValueBets, modelPredictionsFor, saveEloSnapshot, recordTraining, recordCalibration, recordBacktest, trainingHistory,
     latestCalibration, tournamentsList, teamsSearch, getParam, setParam, allParams, startRun, finishRun, lastRuns, counts,

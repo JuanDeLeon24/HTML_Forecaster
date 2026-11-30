@@ -70,6 +70,7 @@ function sanitizeStats(s, ctx = {}) {
 
 function validateOdds(o) {
   const e = [];
+  if(!o||typeof o!=='object')return ['cuota vacía'];
   if (!['1X2', 'DC', 'OU', 'BTTS'].includes(o.market)) e.push(`mercado desconocido ${o.market}`);
   if (!isNum(o.decimalOdds) || o.decimalOdds <= 1.001 || o.decimalOdds > 1000) e.push(`cuota inválida ${o.decimalOdds}`);
   if (o.line !== undefined && o.line !== null && (!isNum(o.line) || o.line < 0)) e.push(`línea inválida ${o.line}`);
@@ -87,6 +88,7 @@ function invalidProbabilities(obj, pathPrefix = '') {
     if (k === 'expected') { if (!isNum(v) || v < 0) bad.push(`${pathPrefix}.${k}`); continue; }
     bad.push(...invalidProbabilities(v, pathPrefix ? `${pathPrefix}.${k}` : k));
   }
+  else bad.push(pathPrefix||'(raíz)');
   return bad;
 }
 
@@ -98,7 +100,7 @@ function validateForecastOutput(output) {
   const p = output.probabilities?.['1X2'];
   if (p) {
     const s = p[1] + p.X + p[2];
-    if (Math.abs(s - 1) > 0.005) e.push(`1X2 no suma 1 (${s})`);
+    if (!['1','X','2'].every(k=>isProbability(p[k])) || !Number.isFinite(s) || Math.abs(s - 1) > 0.005) e.push(`1X2 no suma 1 (${s})`);
   }
   for (const k of ['home', 'away']) if (!isNum(output.lambdas?.[k]) || output.lambdas[k] <= 0) e.push(`λ ${k} inválido`);
   if (output.confidence && (!isNum(output.confidence.score) || output.confidence.score < 0 || output.confidence.score > 100)) e.push('confianza fuera de 0–100');

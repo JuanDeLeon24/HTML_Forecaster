@@ -22,7 +22,7 @@ async function collectStats(matches, { provider, repos, canSpend = () => true })
       const stats = await provider.getMatchStats(m.id);
       // Se guarda también `available:false` para no repetir la consulta, pero solo
       // se cuenta como estadística nueva si el proveedor aportó datos reales.
-      repos.saveStats(m.id, stats);
+      if(stats?.available)repos.saveStats(m.id, stats);
       if (stats?.available) fetched += 1;
     } catch (err) {
       log.warn('No se pudieron obtener estadísticas', { match: m.id, err: err.message });
