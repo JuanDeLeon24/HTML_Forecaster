@@ -155,7 +155,7 @@ const HF = {
     return { text: v('--text'), muted: v('--muted'), border: v('--border'), accent: v('--accent'), home: v('--home'), draw: v('--draw'), away: v('--away'), good: v('--good'), bad: v('--bad') };
   },
   header() {
-    const links = [['index', 'Partidos del día'], ...(HF.transport ? [] : [['live', 'En vivo']]), ['value', 'Valor'], ['stats', 'Calibración y backtesting'], ['history', 'Historial']];
+    const links = [['index', 'Partidos del día'], ...(HF.transport ? [] : [['live', 'En vivo']]), ['value', 'Valor'], ['stats', 'Calibración y backtesting'], ['history', 'Historial'], ['capital', 'Capital']];
     const el = document.createElement('header');
     el.className = 'topbar';
     el.innerHTML = `<div class="max-w-7xl mx-auto px-4 py-2.5 flex items-center gap-4 flex-wrap">

@@ -330,7 +330,7 @@ function createRepositories(db) {
   }
   /** Predicciones liquidadas con filtros opcionales (para métricas e historial). */
   function settledPredictions({ from, to, market, tournamentId, teamId, onlyPicks, limit } = {}) {
-    const where = ['p.outcome IS NOT NULL', 'p.void=0', 'p.created_at < m.start_time'];
+    const where = ['p.outcome IS NOT NULL', 'p.void=0', 'p.created_at < m.start_time', `p.forecast_id=(SELECT f.id FROM forecasts f WHERE f.match_id=m.id AND f.created_at<m.start_time ORDER BY f.created_at DESC,f.id DESC LIMIT 1)`];
     const args = [];
     if (from) { where.push('m.start_time >= ?'); args.push(from); }
     if (to) { where.push('m.start_time < ?'); args.push(to); }
@@ -372,9 +372,12 @@ function createRepositories(db) {
 
   /** Pronósticos (última versión) de partidos terminados con su resultado 1X2: para entrenar ML. */
   function settledForecastOutputs() {
-    return db.all(`SELECT f.output_json, m.home_goals, m.away_goals, m.start_time FROM forecasts f JOIN matches m ON m.id=f.match_id
-      WHERE f.is_latest=1 AND f.created_at<m.start_time AND m.status='finished' AND m.home_goals IS NOT NULL ORDER BY m.start_time`)
-      .map((r) => ({ output: JSON.parse(r.output_json), t: r.start_time, result: r.home_goals > r.away_goals ? '1' : r.home_goals === r.away_goals ? 'X' : '2' }))
+    return db.all(`SELECT f.output_json, m.home_goals, m.away_goals, m.start_time,
+      (SELECT MAX(p.settled_at) FROM predictions p WHERE p.forecast_id=f.id AND p.outcome IS NOT NULL AND p.void=0) AS known_at
+      FROM forecasts f JOIN matches m ON m.id=f.match_id
+      WHERE f.id=(SELECT f2.id FROM forecasts f2 WHERE f2.match_id=m.id AND f2.created_at<m.start_time ORDER BY f2.created_at DESC,f2.id DESC LIMIT 1)
+      AND f.created_at<m.start_time AND m.status='finished' AND m.home_goals IS NOT NULL AND m.away_goals IS NOT NULL ORDER BY m.start_time`)
+      .map((r) => ({ output: JSON.parse(r.output_json), t: r.start_time, knownAt: r.known_at, result: r.home_goals > r.away_goals ? '1' : r.home_goals === r.away_goals ? 'X' : '2' }))
       .filter((r) => r.output.status === 'ok');
   }
 
