@@ -36,10 +36,12 @@ class FailoverProvider extends BaseProvider {
    * API-Football contra Football-Data devolvería el equipo equivocado o un 404.
    */
   _order(args) {
-    const text = JSON.stringify(args);
-    const idx = this.providers.findIndex((p) => text.includes(`${p.name}:`));
-    if (idx < 0) return this.providers;
-    return [this.providers[idx]];
+    const arg=args[0],id=typeof arg==='string'?arg:arg?.id;
+    const prefix=typeof id==='string'&&/^[a-z0-9_-]+:[a-z]+:/.test(id)?id.split(':')[0]:null;
+    if(!prefix)return this.providers;
+    const provider=this.providers.find(p=>p.name===prefix);
+    if(!provider)throw new Error('Proveedor del identificador no configurado: '+prefix);
+    return [provider];
   }
 
   async getScheduledMatches(...a) { return this._try('getScheduledMatches', a); }

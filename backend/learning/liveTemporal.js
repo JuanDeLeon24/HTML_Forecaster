@@ -9,7 +9,7 @@ function evaluate(rows,{minTrain=100,minTest=30,folds=3}={}){
  const groups=new Map(),seen=new Set();
  for(const r of [...rows].sort((a,b)=>a.captured_at-b.captured_at||a.id-b.id)){
   const x=r.payload,l=x?.live,p=l?.probabilities?.['1X2'];
-  if(!p||l.minuteEstimated||x.match?.status!=='inprogress'||!Number.isFinite(l.minute)||l.minute<0||l.minute>=90||!Number.isFinite(r.final_observed_at)||r.final_observed_at<=r.captured_at||!Number.isInteger(r.final_home)||!Number.isInteger(r.final_away)||r.final_home<x.match.home_goals||r.final_away<x.match.away_goals)continue;
+  if(!p||l.minuteEstimated||x.match?.status!=='inprogress'||!Number.isFinite(l.minute)||l.minute<0||l.minute>=90||!Number.isFinite(r.final_observed_at)||r.final_observed_at<=r.captured_at||!Number.isInteger(r.final_home)||!Number.isInteger(r.final_away)||!Number.isInteger(x.match.home_goals)||!Number.isInteger(x.match.away_goals)||r.final_home<x.match.home_goals||r.final_away<x.match.away_goals)continue;
   const v=[p['1'],p.X,p['2']];if(!v.every(z=>Number.isFinite(z)&&z>=0&&z<=1)||Math.abs(v.reduce((s,z)=>s+z,0)-1)>1e-6)continue;
   const band=Math.floor(l.minute/15)*15,key=(l.modelVersion||'unknown')+'|'+band,unique=r.match_id+'|'+key;
   if(seen.has(unique))continue;seen.add(unique);

@@ -14,7 +14,7 @@ const { evaluateValue } = require('../engine/valueBets');
 const { marginal } = require('../engine/combinations');
 const { sendWhatsApp, buildTopMessage } = require('../lib/whatsapp');
 const { isIsoDate, today, nowSec, localDate, shiftDate } = require('../lib/dates');
-const { buildRankings } = require('../engine/ranking');
+const { buildRankings, opportunitiesFor } = require('../engine/ranking');
 const { jointProbability } = require('../engine/combinations');
 const { fullReport, monitoring } = require('../validation/metrics');
 const { runBacktests } = require('../backtesting');
@@ -32,8 +32,8 @@ const dateOf = (q, b) => {
   if (!isIsoDate(d)) throw new ApiError(400, 'Fecha inválida, use YYYY-MM-DD');
   return d;
 };
-const fromOf = (d) => (d && isIsoDate(d) ? services.dayRange(d)[0] : undefined);
-const toOf = (d) => (d && isIsoDate(d) ? services.dayRange(d)[1] : undefined);
+const fromOf = d => {if(!d)return undefined;if(!isIsoDate(d))throw new ApiError(400,'Fecha desde inválida');return services.dayRange(d)[0];};
+const toOf = d => {if(!d)return undefined;if(!isIsoDate(d))throw new ApiError(400,'Fecha hasta inválida');return services.dayRange(d)[1];};
 
 /**
  * Fecha cercana (±21 días) que sí tiene partidos guardados, para no dejar la pantalla
@@ -74,13 +74,16 @@ const routes = [
         forecast: f ? {
           status: f.output.status, reason: f.output.reason ?? null, createdAt: f.createdAt,
           p1X2: f.output.probabilities?.['1X2'] ?? null, over25: f.output.probabilities?.OU.over['2.5'] ?? null,
-          btts: f.output.probabilities?.BTTS.yes ?? null, pick: f.output.pick ?? null, lambdas: f.output.lambdas ?? null,
+          btts: f.output.probabilities?.BTTS?.yes ?? null, pick: f.output.pick ?? null, lambdas: f.output.lambdas ?? null,
+          opportunities:opportunitiesFor(f),
           quality: { score: f.quality.score, grade: f.quality.grade },
           confidence: f.output.confidence ? { score: f.output.confidence.score, grade: f.output.confidence.grade } : null,
         } : null,
       };
     });
-    return { date, timezone: config.timezone, count: matches.length, matches, nearest: nearestDateWithMatches(repos, date) };
+    const run=repos.lastCollectionFor?.(date);let coverage=null;
+    try{coverage=JSON.parse(run?.summary_json||'null');}catch{}
+    return { date, timezone: config.timezone, count: matches.length, matches, coverage, coverageMode:config.collection.coverageMode||'all', nearest: nearestDateWithMatches(repos, date) };
   }],
 
   ['GET', '/forecasts/:matchId', ({ params }) => {
@@ -97,7 +100,7 @@ const routes = [
     const date = dateOf(query);
     const [from, to] = services.dayRange(date);
     const repos = services.getRepos();
-    const rk = buildRankings(repos.forecastsBetween(from, to), Number(query.limit) || 10);
+    const rk = buildRankings(repos.forecastsBetween(from, to), Math.min(200,Math.max(1,Number.parseInt(query.limit,10)||10)));
     // El ranking de valor refleja la decisión final guardada (incluye el límite de exposición diaria)
     const accepted = new Set(repos.valueBetsBetween(from, to).filter((v) => v.accepted).map((v) => `${v.match_id}|${v.market}|${v.selection}|${v.line}`));
     rk.value = rk.value.filter((v) => accepted.has(`${v.matchId}|${v.market}|${v.selection}|${v.line}`));
@@ -106,7 +109,7 @@ const routes = [
 
   ['POST', '/combination', ({ body }) => {
     const { matchId, legs } = body || {};
-    if (!matchId || !Array.isArray(legs) || !legs.length) throw new ApiError(400, 'Se requiere matchId y legs[]');
+    if (typeof matchId!=='string' || !Array.isArray(legs) || !legs.length || legs.length>12 || legs.some(l=>!l||typeof l!=='object'||!validLeg({...l,line:l.line??0}))) throw new ApiError(400, 'Se requiere matchId y legs[]');
     const f = services.getRepos().latestForecast(matchId);
     if (!f || f.output.status !== 'ok') throw new ApiError(404, 'No hay pronóstico disponible para ese partido');
     return jointProbability(f.output, legs.map((l) => ({ market: l.market, selection: String(l.selection), line: Number(l.line ?? 0) })));
@@ -147,120 +150,12 @@ const routes = [
     };
   }],
 
-  /** Todas las predicciones (abiertas y cerradas) con su estado claro para trazabilidad y exportación. */
-  ['GET', '/predictions', ({ query }) => {
-    const repos = services.getRepos();
-    const from = fromOf(query.from);
-    const to = toOf(query.to);
-    const market = query.market || undefined;
-    const tournamentId = query.tournament || undefined;
-    const teamId = query.team || undefined;
-
-    // Predicciones liquidadas (ya tienen resultado)
-    const settled = repos.settledPredictions({ from, to, market, tournamentId, teamId, onlyPicks: query.onlyPicks === '1' });
-    // Partidos abiertos con predicciones pendientes
-    const openMatches = repos.openPredictionMatches(to ? to : 2 ** 31);
-    const openMatchIds = new Set(openMatches.map((m) => m.id));
-
-    // Para cada partido abierto, obtener sus predicciones pendientes
-    const openPredictions = [];
-    for (const m of openMatches) {
-      const preds = repos.openPredictionsFor(m.id);
-      for (const p of preds) {
-        if (query.market && p.market !== query.market) continue;
-        openPredictions.push({
-          forecastId: p.forecast_id,
-          matchId: m.id,
-          startTime: m.start_time,
-          status: m.status,
-          tournament: m.tournament_name,
-          match: `${m.home_name} vs ${m.away_name}`,
-          score: null,
-          market: p.market,
-          selection: p.selection,
-          line: p.line,
-          probability: p.probability,
-          outcome: null,
-          outcomeLabel: 'pendiente',
-          void: p.void,
-          createdAt: p.created_at,
-        });
-      }
-    }
-
-    // Mapear predicciones liquidadas con estado claro
-    const settledList = settled.map((p) => {
-      const outcomeLabel = p.outcome === 1 ? 'acertada' : p.outcome === 0 ? 'fallada' : 'anulada';
-      return {
-        forecastId: p.forecast_id,
-        matchId: p.match_id,
-        startTime: p.start_time,
-        status: 'finished',
-        tournament: p.tournament_name,
-        match: p.match_id, // se completa abajo si hay match info
-        score: null,
-        market: p.market,
-        selection: p.selection,
-        line: p.line,
-        probability: p.probability,
-        outcome: p.outcome,
-        outcomeLabel,
-        void: p.void,
-        createdAt: p.created_at,
-        settledAt: p.settled_at,
-      };
-    });
-
-    // Para obtener nombres de equipos y scores de los partidos liquidad
-    const allMatchIds = new Set([...settled.map((s) => s.match_id), ...openPredictions.map((p) => p.matchId)]);
-    const matchInfo = {};
-    for (const mid of allMatchIds) {
-      const m = repos.getMatch(mid);
-      if (m) {
-        matchInfo[mid] = {
-          match: `${m.home_name} vs ${m.away_name}`,
-          score: m.home_goals !== null && m.away_goals !== null ? `${m.home_goals}-${m.away_goals}` : null,
-          startTime: m.start_time,
-          tournament: m.tournament_name,
-        };
-      }
-    }
-
-    const all = [...settledList, ...openPredictions].map((p) => {
-      const info = matchInfo[p.match_id || p.matchId] || {};
-      return {
-        forecastId: p.forecast_id,
-        matchId: p.match_id || p.matchId,
-        startTime: info.startTime || p.start_time || p.startTime,
-        status: info.status || p.status,
-        tournament: info.tournament || p.tournament,
-        match: info.match || p.match,
-        score: info.score || p.score,
-        market: p.market,
-        selection: p.selection,
-        line: p.line,
-        probability: p.probability,
-        outcome: p.outcome,
-        outcomeLabel: p.outcomeLabel || (p.outcome === 1 ? 'acertada' : p.outcome === 0 ? 'fallada' : 'pendiente'),
-        void: p.void,
-        createdAt: p.createdAt,
-        settledAt: p.settledAt,
-      };
-    });
-
-    // Ordenar por fecha de creación descendente
-    all.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-
-    const stats = {
-      total: all.length,
-      pendientes: all.filter((p) => p.outcome === null).length,
-      acertadas: all.filter((p) => p.outcome === 1).length,
-      falladas: all.filter((p) => p.outcome === 0).length,
-      anuladas: all.filter((p) => p.void === 1).length,
-    };
-    stats.precision = stats.acertadas + stats.falladas > 0 ? (stats.acertadas / (stats.acertadas + stats.falladas)) * 100 : null;
-
-    return { predictions: all, stats, counts: repos.counts() };
+  ['GET', '/predictions', ({query})=>{
+    const limit=Math.min(1000,Math.max(1,Number.parseInt(query.limit,10)||100)),offset=Math.max(0,Math.min(1000000,Number.parseInt(query.offset,10)||0));
+    const repos=services.getRepos(), {rows,stats}=repos.predictionPage({from:fromOf(query.from),to:toOf(query.to),market:query.market||undefined,tournamentId:query.tournament||undefined,teamId:query.team||undefined,onlyPicks:query.onlyPicks==='1',limit,offset});
+    const predictions=rows.map(p=>({forecastId:p.forecast_id,matchId:p.match_id,startTime:p.start_time,status:p.status,tournament:p.tournament_name,match:p.home_name+' vs '+p.away_name,score:p.home_goals!=null&&p.away_goals!=null?p.home_goals+'-'+p.away_goals:null,market:p.market,selection:p.selection,line:p.line,probability:p.probability,outcome:p.outcome,outcomeLabel:p.void?'anulada':p.outcome===1?'acertada':p.outcome===0?'fallada':'pendiente',void:p.void,createdAt:p.created_at,settledAt:p.settled_at}));
+    stats.precision=stats.acertadas+stats.falladas?100*stats.acertadas/(stats.acertadas+stats.falladas):null;
+    return {predictions,stats,counts:repos.counts(),limit,offset};
   }],
 
   ['GET', '/backtesting', () => {
@@ -361,61 +256,21 @@ const routes = [
 
   ['GET', '/export', ({ query }) => {
     const repos = services.getRepos();
-    const esc = (v) => (v === null || v === undefined ? '' : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+    const esc = v => {if(v==null)return '';let str=String(v);if(typeof v==='string'&&/^[\s]*[=+@-]|^[\t\r\n]/.test(str))str="'"+str;return /[",\r\n]/.test(str)?'"'+str.replace(/"/g,'""')+'"':str;};
     const line = (arr) => arr.map(esc).join(',');
     let rows;
     if (query.type === 'value') {
       rows = [line(['fecha', 'partido', 'mercado', 'seleccion', 'linea', 'cuota', 'prob_modelo', 'prob_implicita', 'edge', 'ev', 'stake', 'confianza', 'aceptada', 'motivo', 'resultado', 'beneficio'])];
       for (const v of repos.valueBetsBetween(0, 2 ** 31)) rows.push(line([new Date(v.start_time * 1000).toISOString(), `${v.home_name} vs ${v.away_name}`, v.market, v.selection, v.line, v.odds, v.model_probability, v.bookmaker_probability, v.edge_percent, v.expected_value, v.stake, v.confidence_score, v.accepted, v.discard_reason, v.outcome, v.profit]));
     } else {
-      // TODAS las predicciones: abiertas + liquidadas, con estado claro
-      const from = fromOf(query.from);
-      const to = toOf(query.to);
-      const market = query.market || undefined;
-      const tournamentId = query.tournament || undefined;
-      const teamId = query.team || undefined;
-
-      const settled = repos.settledPredictions({ from, to, market, tournamentId, teamId });
-      const openMatches = repos.openPredictionMatches(to ? to : 2 ** 31);
-      const openPreds = [];
-      for (const m of openMatches) {
-        const preds = repos.openPredictionsFor(m.id);
-        for (const p of preds) {
-          if (market && p.market !== market) continue;
-          openPreds.push({ ...p, matchId: m.id, startTime: m.start_time, home_name: m.home_name, away_name: m.away_name, tournament_name: m.tournament_name });
-        }
+      const filter={from:fromOf(query.from),to:toOf(query.to),market:query.market||undefined,tournamentId:query.tournament||undefined,teamId:query.team||undefined,onlyPicks:query.onlyPicks==='1'};
+      const all=[];
+      for(let offset=0;offset<100000;offset+=1000){
+        const page=repos.predictionPage({...filter,limit:1000,offset});
+        for(const p of page.rows)all.push([new Date(p.start_time*1000).toISOString(),p.home_name+' vs '+p.away_name,p.tournament_name,p.market,p.selection,p.line,p.probability,p.raw_probability??p.probability,p.confidence_score,p.odds,p.is_pick?'SI':'NO',p.void?'ANULADA':p.outcome===1?'ACERTADA':p.outcome===0?'FALLADA':'PENDIENTE',p.void?'ANULADA':p.outcome===null?'':p.outcome===1?'ACIERTO':'FALLO']);
+        if(page.rows.length<1000)break;
+        if(offset+1000>=100000&&page.stats.total>100000)throw new ApiError(422,'Acota el rango de exportación a 100000 filas');
       }
-
-      const allMatchIds = new Set([...settled.map((s) => s.match_id || s.match_id), ...openPreds.map((p) => p.matchId)]);
-      const matchInfo = {};
-      for (const mid of allMatchIds) {
-        if (!mid) continue;
-        const m = repos.getMatch(mid);
-        if (m) matchInfo[mid] = { match: `${m.home_name} vs ${m.away_name}`, score: m.home_goals !== null && m.away_goals !== null ? `${m.home_goals}-${m.away_goals}` : null, tournament: m.tournament_name };
-      }
-
-      const all = [...settled, ...openPreds].map((p) => {
-        const mid = p.match_id || p.matchId;
-        const startTime = p.start_time || p.startTime;
-        const info = matchInfo[mid] || {};
-        const outcomeLabel = p.outcome === 1 ? 'ACERTADA' : p.outcome === 0 ? 'FALLADA' : p.void === 1 ? 'ANULADA' : 'PENDIENTE';
-        return [
-          new Date(startTime * 1000).toISOString(),
-          info.match || `${p.home_name || ''} vs ${p.away_name || ''}`,
-          p.tournament_name || info.tournament || '',
-          p.market,
-          p.selection,
-          p.line,
-          p.probability,
-          p.raw_probability || p.probability,
-          p.confidence_score,
-          p.odds,
-          p.is_pick ? 'SI' : 'NO',
-          outcomeLabel,
-          p.outcome === null ? '' : (p.outcome === 1 ? 'ACIERTO' : p.outcome === 0 ? 'FALLO' : 'ANULADA'),
-        ];
-      }).sort((a, b) => new Date(b[0]) - new Date(a[0]));
-
       rows = [line(['fecha', 'partido', 'torneo', 'mercado', 'seleccion', 'linea', 'probabilidad', 'prob_cruda', 'confianza', 'cuota', 'pick', 'estado', 'resultado'])];
       for (const r of all) rows.push(line(r));
     }
@@ -432,8 +287,10 @@ const routes = [
   // ---- acciones (tareas en segundo plano)
   ['POST', '/collect', ({ query, body }) => {
     const date = dateOf(query, body);
+    const mode=body?.coverageMode??config.collection.coverageMode??'all';
+    if(!['all','selected'].includes(mode))throw new ApiError(400,'Cobertura inválida');
     const r = jobs.start('collect', async (progress) => {
-      const collected = await services.collect(date, progress);
+      const collected = await services.collect(date, progress, {coverageMode:mode});
       const forecasted = services.forecast(date);
       return { collected, forecasted };
     });

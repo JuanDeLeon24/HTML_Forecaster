@@ -87,6 +87,7 @@ const config = {
     historyDepth: Math.min(int(process.env.HISTORY_DEPTH, 20), 50),
     statsDepth: Math.min(int(process.env.STATS_DEPTH, 10), 50),
     h2hStatsDepth: Math.min(int(process.env.H2H_STATS_DEPTH, 5), 20),
+    coverageMode: process.env.COVERAGE_MODE==='selected'?'selected':'all',
     tournaments: list(process.env.TOURNAMENTS).map(Number),
     maxMatches: int(process.env.MAX_MATCHES, 0),
     // Presupuesto por ciclo: el plan gratuito de API-Football permite 100 peticiones/día.
