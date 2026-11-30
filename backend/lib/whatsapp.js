@@ -1,6 +1,7 @@
 'use strict';
 /** Envío del resumen diario por WhatsApp (Meta Cloud API o Twilio). Opcional: WHATSAPP_ENABLED=1. */
 const config = require('../config');
+const {kickoffLabel}=require('./dates');
 
 async function sendMeta(text) {
   const { token, phoneId, to } = config.whatsapp.meta;
@@ -37,13 +38,13 @@ async function sendWhatsApp(text) {
 function buildTopMessage(rankings, date = '', limit = 10) {
   const pct = (p) => `${Math.round(p * 100)}%`;
   const items = (rankings?.confidence || []).slice(0, limit);
-  const lines = [`⚽ HTML_FORECASTER ${date}`.trim(), '', '🏆 Mayor confianza:'];
-  items.forEach((r, i) => lines.push(`${i + 1}. ${r.match} · ${r.label} · ${pct(r.probability)} · ${r.confidenceGrade ?? r.quality}`));
+  const lines = [`⚽ HTML_FORECASTER ${date}`.trim(), `Horario: ${config.timezone}`, '', '🏆 Mayor confianza:'];
+  items.forEach((r, i) => lines.push(`${i + 1}. ${kickoffLabel(r.startTime)} · ${r.match} · ${r.label} · ${pct(r.probability)} · ${r.confidenceGrade ?? r.quality}`));
   if (!items.length) lines.push('Sin pronósticos disponibles.');
   const value = (rankings?.value || []).slice(0, 5);
   if (value.length) {
     lines.push('', '💰 Valor (EV+ que superó los filtros):');
-    value.forEach((v) => lines.push(`• ${v.match} · ${v.label} @ ${v.odds} · EV +${pct(v.ev)}${v.stake ? ` · stake ${v.stake}` : ''}`));
+    value.forEach((v) => lines.push(`• ${kickoffLabel(v.startTime)} · ${v.match} · ${v.label} @ ${v.odds} · EV +${pct(v.ev)}${v.stake ? ` · stake ${v.stake}` : ''}`));
   }
   lines.push('', 'Probabilidades estadísticas, no certezas.');
   return lines.join('\n');

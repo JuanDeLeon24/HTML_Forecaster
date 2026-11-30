@@ -22,7 +22,7 @@ HF.pages.value = (root) => {
       const ciClass = ciLevel === 'high' ? 'ok' : ciLevel === 'medium' ? '' : 'ko';
       const clv = Number.isFinite(v.clv) ? `${v.clv > 0 ? '+' : ''}${(v.clv * 100).toFixed(1)}%` : '—';
       const clvClass = v.clv !== null && v.clv > 0 ? 'ok' : v.clv !== null && v.clv < 0 ? 'ko' : '';
-      return `<tr><td><a href="${HF.link('analysis', { id: v.match_id })}">${HF.esc(v.match)}</a><div class="text-xs muted">${HF.esc(v.tournament_name || '')} · ${HF.time(v.start_time)}</div></td>
+      return `<tr><td><a href="${HF.link('analysis', { id: v.match_id })}">${HF.esc(v.match)}</a><div class="text-xs muted">${HF.esc(v.tournament_name || '')} · ${HF.esc(HF.dateTime(v.start_time))} · ${HF.esc(HF.kickoffZone())}</div></td>
         <td>${HF.esc(v.label)}</td><td class="num">${HF.pct(v.model_probability, 1)}</td><td class="num ${ciClass}" title="Std Dev: ${ci?.stdDev ? HF.pct(ci.stdDev) : '—'} · n=${ci?.n}">${ciText}</td>
         <td class="num">${HF.pct(v.bookmaker_probability, 1)}</td><td class="num">${HF.n(v.odds)}</td>
         <td class="num ${v.edge_percent > 0 ? 'ok' : 'ko'}">${v.edge_percent > 0 ? '+' : ''}${(v.edge_percent * 100).toFixed(1)}%</td>
