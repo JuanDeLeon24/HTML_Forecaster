@@ -530,6 +530,8 @@ function createRepositories(db) {
       nowSec(), status, requests ?? null, summary ? JSON.stringify(summary) : null, error ?? null, id);
   }
 
+  function lastCollectionFor(date){return db.get("SELECT * FROM collection_runs WHERE kind='collect' AND target_date=? AND status='ok' ORDER BY id DESC LIMIT 1",date);}
+
   function lastRuns(limit = 10) { return db.all('SELECT * FROM collection_runs ORDER BY id DESC LIMIT ?', limit); }
 
   function counts() {
@@ -546,7 +548,7 @@ function createRepositories(db) {
     openPredictionMatches, openPredictionsFor, predictionPage, settlePrediction, setPostAnalysis, settledPredictions, history,
     picksForForecasts, settledLambdas, settledForecastOutputs, saveModelPredictions, saveValueBets, openValueBets, settleValueBet, applyDailyExposure,
     valueBetsBetween, settledValueBets, modelPredictionsFor, saveEloSnapshot, recordTraining, recordCalibration, recordBacktest, trainingHistory,
-    latestCalibration, tournamentsList, teamsSearch, getParam, setParam, allParams, startRun, finishRun, lastRuns, counts,
+    latestCalibration, tournamentsList, teamsSearch, getParam, setParam, allParams, startRun, finishRun, lastRuns, lastCollectionFor, counts,
     saveLiveBet, openLiveBets, openLiveBetsAll, settleLiveBet, liveBetsBetween, liveBetsForMatch, preKickoffForecast, saveLiveSnapshot, liveSnapshot, saveLiveQuote, getLiveBet, liveBetHistory, latestLiveSnapshot, liveEvaluationRows, liveTemporalRows, observeLiveFinal, observedOpenLiveBets, isObservedLiveBet,
   };
 }

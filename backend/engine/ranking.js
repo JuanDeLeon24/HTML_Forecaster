@@ -69,4 +69,22 @@ function buildRankings(allForecasts, n = 10) {
   };
 }
 
-module.exports = { buildRankings };
+// All computable selections, not only the main pick or a fixed top N.
+// The score is metadata, not a calibrated probability or an instruction to place a bet.
+function opportunitiesFor(f){
+  const o=f?.output,p=o?.probabilities;
+  if(o?.status!=='ok'||!p)return [];
+  const legs=[];
+  const add=(market,selection,line=0)=>legs.push({market,selection,line});
+  for(const [market,choices] of [['1X2',['1','X','2']],['DC',['1X','X2','12']],['BTTS',['yes','no']]])for(const selection of choices)add(market,selection);
+  for(const market of ['OU','CORNERS','CARDS'])for(const line of Object.keys(p[market]?.over||{})){add(market,'over',Number(line));add(market,'under',Number(line));}
+  for(const side of ['home','away'])for(const line of Object.keys(p.TEAM_OU?.[side]||{}))add('TEAM_OU',side,Number(line));
+  const values=new Map((o.value||[]).map(v=>[legKey(v),v]));
+  return legs.map(leg=>{
+    const probability=marginal(o,leg);
+    if(!Number.isFinite(probability)||probability<0||probability>1)return null;
+    const v=values.get(legKey(leg)),score=o.legConfidence?.[legKey(leg)];
+    return {...leg,label:label(leg,{home:o.match.home,away:o.match.away}),probability,confidenceScore:Number.isFinite(score)?score:null,isMain:!!o.pick&&legKey(o.pick)===legKey(leg),odds:Number.isFinite(v?.odds)?v.odds:null,ev:Number.isFinite(v?.ev)?v.ev:null,discardReason:v?.discardReason??null};
+  }).filter(Boolean).sort((a,b)=>b.probability-a.probability||a.market.localeCompare(b.market)||a.line-b.line);
+}
+module.exports = { buildRankings, opportunitiesFor };

@@ -28,6 +28,7 @@
   async function get(path) {
     if (path in out) return out[path];
     for (let attempt = 0; attempt < 3; attempt++) {
+      if(n>=(CFG.maxRequests||150))throw new Error('Presupuesto de consultas agotado');
       await sleep(CFG.intervalMs);
       const res = await fetch(base + path, { headers: { Accept: 'application/json' } });
       n++;
@@ -40,7 +41,7 @@
   }
 
   const localDate = (ts) => ymd(new Date(ts * 1000));
-  const allowed = (e) => !CFG.tournaments.length || CFG.tournaments.includes(e.tournament?.uniqueTournament?.id);
+  const allowed = (e) => CFG.coverageMode!=='selected'||!CFG.tournaments.length || CFG.tournaments.includes(e.tournament?.uniqueTournament?.id);
   const finished = (e) => e.status?.type === 'finished' && (Number.isFinite(e.homeScore?.normaltime) || Number.isFinite(e.homeScore?.current));
 
   try {
@@ -71,34 +72,15 @@
       for (const e of (await get(`/sport/football/scheduled-events/${d}`))?.events ?? []) scheduled.set(e.id, e);
     }
     const ofDay = [...scheduled.values()].filter((e) => localDate(e.startTimestamp) === date);
-    let matches = ofDay.filter(allowed).sort((a, b) => a.startTimestamp - b.startTimestamp);
-    if (!matches.length && ofDay.length) {
-      // Ningún partido en los torneos configurados: ofrecer los torneos que sí juegan ese día
-      const counts = new Map();
-      for (const e of ofDay) {
-        const ut = e.tournament?.uniqueTournament;
-        if (!ut) continue;
-        const k = ut.id;
-        const c = counts.get(k) || { id: k, name: `${ut.name}${e.tournament?.category?.name ? ' (' + e.tournament.category.name + ')' : ''}`, n: 0, users: ut.userCount || 0 };
-        c.n++; counts.set(k, c);
-      }
-      const list = [...counts.values()].sort((a, b) => b.users - a.users || b.n - a.n).slice(0, 25);
-      const answer = prompt(`Ninguno de tus torneos (${CFG.tournaments.join(', ') || 'todos'}) juega el ${date}.\nTorneos con partidos ese día (ID · nombre · partidos):\n`
-        + list.map((t) => `${t.id} · ${t.name} · ${t.n}`).join('\n')
-        + '\n\nEscribe los IDs a analizar, separados por coma:', list.slice(0, 3).map((t) => t.id).join(','));
-      const ids = (answer || '').split(',').map((x) => parseInt(x.trim(), 10)).filter(Number.isFinite);
-      if (ids.length) {
-        CFG.tournaments = ids;
-        matches = ofDay.filter(allowed).sort((a, b) => a.startTimestamp - b.startTimestamp);
-      }
-    }
-    if (CFG.maxMatches > 0) matches = matches.slice(0, CFG.maxMatches);
-    if (!matches.length) say(`No hay partidos de los torneos elegidos el ${date}. Se descargarán solo resultados recientes.`);
-
+    let matches=ofDay.filter(allowed).filter(e=>e.status?.type==='notstarted'&&e.startTimestamp>Date.now()/1000).sort((a,b)=>a.startTimestamp-b.startTimestamp);
+    if(CFG.maxMatches>0)matches=matches.slice(0,CFG.maxMatches);
+    const budget=CFG.maxRequests||150;
+    const histories=[];
     // 2) Histórico de cada equipo + estadísticas
     const teams = [...new Set(matches.flatMap((e) => [e.homeTeam.id, e.awayTeam.id]))];
     let i = 0;
     for (const id of teams) {
+      if(n>=budget)break;
       say(`Equipos ${++i}/${teams.length} · ${n} peticiones`);
       try {
         const events = [];
@@ -109,14 +91,16 @@
           if (!j.hasNextPage) break;
         }
         const fin = events.filter(finished).sort((a, b) => b.startTimestamp - a.startTimestamp).slice(0, CFG.historyDepth);
-        for (const e of fin.slice(0, CFG.statsDepth)) await get(`/event/${e.id}/statistics`).catch(() => {});
+        histories.push(fin);
       } catch (err) { console.warn('HTML_Forecaster equipo', id, err); }
     }
 
+    for(const fin of histories){if(n>=budget)break;for(const e of fin.slice(0,CFG.statsDepth)){if(n>=budget)break;await get(`/event/${e.id}/statistics`).catch(()=>{});}}
     // 3) H2H, clasificación y cuotas por partido
     const seen = new Set();
     i = 0;
     for (const e of matches) {
+      if(n>=budget)break;
       say(`Partidos ${++i}/${matches.length} · ${n} peticiones`);
       try {
         if (e.customId) {
@@ -138,22 +122,24 @@
     const recent = new Map();
     for (let k = CFG.resultDays; k >= 1; k--) {
       say(`Resultados recientes: día −${k} · ${n} peticiones`);
-      for (const e of (await get(`/sport/football/scheduled-events/${shift(date, -k)}`))?.events ?? []) recent.set(e.id, e);
+      if(n>=budget)break;
+      try{for (const e of (await get(`/sport/football/scheduled-events/${shift(date, -k)}`))?.events ?? []) recent.set(e.id, e);}catch{}
     }
     const toSettle = [...recent.values()].filter((e) => finished(e) && (pending.has(e.id) || (CFG.tournaments.length && allowed(e))));
     i = 0;
     for (const e of toSettle) {
+      if(n>=budget)break;
       say(`Resultados ${++i}/${toSettle.length} · ${n} peticiones`);
       await get(`/event/${e.id}/statistics`).catch(() => {});
       await get(`/event/${e.id}/incidents`).catch(() => {});
     }
 
-    const file = { format: 'hf-sofascore-cache', version: 1, date, tournaments: CFG.tournaments, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, createdAt: new Date().toISOString(), requests: n, responses: out };
+    const file = { format: 'hf-sofascore-cache', version: 1, date, tournaments: CFG.tournaments, coverageMode:CFG.coverageMode||'all', budgetReached:n>=budget, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, createdAt: new Date().toISOString(), requests: n, responses: out };
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(file)], { type: 'application/json' }));
     a.download = `sofascore_${date}.json`;
     document.body.appendChild(a); a.click(); a.remove();
-    say(`Listo: ${matches.length} partidos, ${n} peticiones.<br>Se descargó <b>sofascore_${date}.json</b>. Impórtalo en HTML_Forecaster.`);
+    say(`Listo: ${ofDay.length} partidos detectados, ${matches.length} candidatos a enriquecer, ${n} peticiones.${n>=budget?' Presupuesto agotado; exportación parcial de estadísticas.':''}<br>Se descargó <b>sofascore_${date}.json</b>. Impórtalo en HTML_Forecaster.`);
   } catch (err) {
     say(`<span style="color:#f87171">Error: ${err.message}</span><br>Copia este texto (o haz una captura) y envíaselo a quien te ayuda con HTML_Forecaster.`); console.warn('HTML_Forecaster', err);
   } finally {

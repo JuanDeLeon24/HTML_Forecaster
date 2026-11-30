@@ -32,30 +32,34 @@ async function runDailyCollection(date, { provider, repos, onProgress = () => {}
   try {
     const collected = await collectFixtures(date, { provider, repos, ...options });
     const matches = collected.matches;
-    summary.matches = matches.length || collected.existingCount || 0;
+    summary.matches = collected.coverage?.stored ?? (matches.length || collected.existingCount || 0);
+    summary.coverage=collected.coverage;
+    summary.historyAttempts=0;summary.historyDeferred=0;summary.historyReady=0;
+    const minSample=config.model.minTeamSample;
     summary.mixedSources = !!collected.mixedSources;
     const teamIds = [...new Set(matches.flatMap((m) => [m.home.id, m.away.id]))];
     const total = teamIds.length + matches.length;
     let done = 0;
     const tick = (label) => onProgress({ done: ++done, total, label });
 
+    const histories=new Map();
+    // First obtain goal history for both sides before optional expensive stats.
     for (const teamId of teamIds) {
       try {
-        const last = repos.teamHistory(teamId, now, 1)[0];
-        const fresh = last && now - last.start_time <= maxAge;
+        const cached = repos.teamHistory(teamId, now, options.historyDepth ?? config.collection.historyDepth);
+        const last=cached[0];
+        const fresh = cached.length>=minSample && last && now - last.start_time <= maxAge;
         let finished;
         if (fresh || !canSpend()) {
           // Ya hay resultados recientes en la base: no gastamos cupo en repetirlos.
-          finished = repos.teamHistory(teamId, now, options.historyDepth ?? config.collection.historyDepth);
+          finished = cached;
+          if(!fresh)summary.historyDeferred++;
         } else {
+          summary.historyAttempts++;
           finished = await collectTeamHistory(teamId, { provider, repos, depth: options.historyDepth });
         }
-        if (statsLeft > 0 && canSpend()) {
-          const perTeam = Math.min(options.statsDepth ?? config.collection.statsDepth, statsLeft);
-          const fetched = await collectStats(finished.slice(0, perTeam), { provider, repos, canSpend });
-          statsLeft -= fetched;
-          summary.statsFetched += fetched;
-        }
+        histories.set(teamId,finished);
+        if(repos.teamHistory(teamId,now,minSample).length>=minSample)summary.historyReady++;
         summary.teams += 1;
       } catch (err) {
         summary.errors.push({ teamId, error: err.message });
@@ -64,6 +68,13 @@ async function runDailyCollection(date, { provider, repos, onProgress = () => {}
       tick(`equipo ${teamId}`);
     }
 
+    // Prioritize match coverage; allocate optional stats only after basic histories.
+    for(const finished of histories.values()){
+      if(statsLeft<=0||!canSpend())break;
+      const perTeam=Math.min(options.statsDepth??config.collection.statsDepth,statsLeft);
+      const fetched=await collectStats(finished.slice(0,perTeam),{provider,repos,canSpend});
+      statsLeft-=fetched;summary.statsFetched+=fetched;
+    }
     const seenStandings = new Set();
     for (const m of matches) {
       try {
@@ -80,7 +91,7 @@ async function runDailyCollection(date, { provider, repos, onProgress = () => {}
         }
         if (canSpend()) {
           const odds = await provider.getOdds(m.id);
-          if (odds.length) { repos.saveOdds(m.id, odds, m.start_time); summary.odds += 1; }
+          if (odds.length) { repos.saveOdds(m.id, odds, m.startTime); summary.odds += 1; }
         }
       } catch (err) {
         summary.errors.push({ matchId: m.id, error: err.message });

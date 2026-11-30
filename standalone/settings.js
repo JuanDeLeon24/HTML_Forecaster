@@ -29,10 +29,12 @@ HF.pages.settings = (root) => {
       <p class="text-xs muted">Si «Probar conexión» falla pero «Abrir en pestaña nueva» muestra texto con datos, tu red llega a Sofascore y el bloqueo es del navegador (CORS) para archivos locales.</p>
     </div></section>
     <section class="panel"><div class="panel-h"><h2>Qué recolectar</h2></div><div class="panel-b space-y-3 text-sm">
+      <label class="block">Cobertura de jornada<br><select id="coverageMode"><option value="all" ${c.collection.coverageMode==='all'?'selected':''}>Todos los partidos de la fuente</option><option value="selected" ${c.collection.coverageMode==='selected'?'selected':''}>Enriquecer torneos seleccionados</option></select></label>
+      <label class="block">Presupuesto de peticiones del recolector (20–500)<br><input id="collectorBudget" type="number" min="20" max="500" value="${c.collection.collectorBudget}"></label>
       <label class="block">Torneos (IDs de Sofascore separados por coma; vacío = todos)<br><input id="tournaments" class="w-full" value="${HF.esc(c.collection.tournaments.join(','))}"></label>
       <p class="text-xs muted">17 Premier League · 18 Championship · 8 LaLiga · 23 Serie A · 35 Bundesliga · 34 Ligue 1 · 7 Champions League · 679 Europa League · 17015 Conference League · 325 Brasileirão · 155 Liga Profesional Argentina · 11621 Liga MX · 242 MLS · 1335 Copa Sudamericana · 384 Copa Libertadores</p>
       <div class="grid grid-cols-2 gap-3">
-        <label>Máx. partidos por día (0 = sin límite)<br><input id="maxMatches" type="number" min="0" value="${c.collection.maxMatches}"></label>
+        <label>Máx. partidos a enriquecer (0 = sin límite)<br><input id="maxMatches" type="number" min="0" value="${c.collection.maxMatches}"></label>
         <label>Partidos de histórico por equipo<br><input id="historyDepth" type="number" min="5" max="50" value="${c.collection.historyDepth}"></label>
         <label>Partidos con estadísticas por equipo<br><input id="statsDepth" type="number" min="0" max="30" value="${c.collection.statsDepth}"></label>
         <label>Pausa entre peticiones (ms)<br><input id="intervalMs" type="number" min="200" value="${c.http.minIntervalMs}"></label>
@@ -71,6 +73,7 @@ HF.pages.settings = (root) => {
     S.saveSettings({
       baseUrl: $('baseUrl').value.trim().replace(/\/$/, ''),
       tournaments: $('tournaments').value.split(',').map((x) => parseInt(x.trim(), 10)).filter((x) => Number.isFinite(x)),
+      coverageMode:$('coverageMode').value,collectorBudget:Math.max(20,Math.min(500,num('collectorBudget'))),
       maxMatches: num('maxMatches'), historyDepth: Math.min(50, Math.max(5, num('historyDepth'))),
       statsDepth: Math.min(30, num('statsDepth')), intervalMs: Math.max(200, num('intervalMs')),
     });

@@ -20,31 +20,35 @@ function allowedFor(providerName, tournaments) {
   return config.collection.tournaments;
 }
 
-async function collectFixtures(date, { provider, repos, tournaments = null, maxMatches = config.collection.maxMatches }) {
+async function collectFixtures(date, { provider, repos, tournaments = null, coverageMode = config.collection.coverageMode || 'all', maxMatches = config.collection.maxMatches }) {
   const all = await provider.getScheduledMatches(date);
-  let matches = all.filter((m) => localDate(m.startTime) === date);
-  matches = matches.filter((m) => {
-    const list = allowedFor(m.provider, tournaments);
-    if (!list.length) return true;
-    return m.tournament && list.map(String).includes(String(m.tournament.id).split(':').pop());
-  });
-  matches.sort((a, b) => a.startTime - b.startTime);
-  if (maxMatches > 0) matches = matches.slice(0, maxMatches);
-
-  // Una fecha se alimenta de una sola fuente. Si ya hay partidos de otro proveedor,
-  // se conservan (con sus pronósticos) y no se insertan duplicados con otros IDs.
-  const [from, to] = dayRange(date);
-  const existing = repos.matchesBetween(from, to);
-  const incomingProvider = matches[0]?.provider;
-  if (existing.length && incomingProvider && !existing.some((m) => m.provider === incomingProvider)) {
-    log.info(`El ${date} ya tiene ${existing.length} partidos de ${existing[0].provider}; no se mezclan fuentes`, { incomingProvider });
-    return { matches: [], existingCount: existing.length, mixedSources: true };
+  if(!Array.isArray(all))throw new Error('La fuente no devolvió una jornada válida');
+  const day = [...new Map(all.filter(m=>m&&typeof m.id==='string'&&Number.isFinite(m.startTime)&&localDate(m.startTime)===date).map(m=>[m.id,m])).values()].sort((a,b)=>a.startTime-b.startTime);
+  const [from,to]=dayRange(date),existing=repos.matchesBetween(from,to);
+  const incomingProvider=day[0]?.provider;
+  const coverage={mode:coverageMode,received:day.length,stored:0,rejected:0,selected:0,eligible:0,limited:0,excludedByCompetition:0,competitions:0};
+  // Retain the one-source-per-day policy until reliable cross-provider identity mapping exists.
+  if(existing.length&&incomingProvider&&(!existing.some(m=>m.provider===incomingProvider)||day.some(m=>m.provider!==incomingProvider))){
+    return {matches:[],existingCount:existing.length,mixedSources:true,coverage:{...coverage,stored:existing.length,blockedBySource:true}};
   }
-
-  // Solo continúan los partidos que superan la validación
-  matches = matches.filter((m) => repos.upsertMatch(m));
-  log.info(`Partidos del ${date}: ${matches.length} (de ${all.length} recibidos)`);
-  return { matches, existingCount: existing.length, mixedSources: false };
+  const catalog=day.filter(m=>repos.upsertMatch(m));
+  coverage.stored=catalog.length;coverage.rejected=day.length-catalog.length;
+  coverage.competitions=new Set(catalog.map(m=>m.tournament?.id).filter(Boolean)).size;
+  const scoped=catalog.filter(m=>{
+    const list=tournaments??(coverageMode==='selected'?allowedFor(m.provider,null):[]);
+    return !list.length||!!m.tournament&&list.map(String).includes(String(m.tournament.id).split(':').pop());
+  });
+  coverage.excludedByCompetition=catalog.length-scoped.length;
+  const now=Math.floor(Date.now()/1000);
+  const eligible=scoped.filter(m=>m.status==='notstarted'&&m.startTime>now);
+  coverage.eligible=eligible.length;
+  // Rotate the limited enrichment batch toward fixtures that still lack enough team history.
+  const needs=m=>[m.home.id,m.away.id].filter(id=>repos.teamHistory(id,now,5).length<5).length;
+  const ordered=eligible.map(m=>({m,needs:needs(m)})).sort((a,b)=>b.needs-a.needs||a.m.startTime-b.m.startTime).map(x=>x.m);
+  const matches=maxMatches>0?ordered.slice(0,maxMatches):ordered;
+  coverage.selected=matches.length;coverage.limited=eligible.length-matches.length;
+  log.info('Cobertura de jornada '+date,coverage);
+  return {matches,existingCount:existing.length,mixedSources:false,coverage};
 }
 
 module.exports = { collectFixtures, allowedFor };

@@ -125,6 +125,7 @@ async function boot() {
         .map((m) => Number(String(m.id).split(':').pop())).filter(Number.isFinite);
       return {
         tournaments: config.collection.tournaments, maxMatches: config.collection.maxMatches,
+        coverageMode:config.collection.coverageMode,maxRequests:config.collection.collectorBudget,
         historyDepth: config.collection.historyDepth, statsDepth: config.collection.statsDepth,
         h2hStatsDepth: config.collection.h2hStatsDepth, intervalMs: Math.max(250, config.http.minIntervalMs),
         resultDays: 7, pendingIds,
@@ -144,7 +145,9 @@ async function boot() {
       const settled = await settlePending({ provider, repos });
       const learned = services.learn();
       // Si en sofascore.com se eligieron otros torneos, se usan esos para esta importación
-      const options = Array.isArray(data.tournaments) ? { tournaments: data.tournaments } : {};
+      const mode=data.coverageMode==='all'?'all':data.coverageMode==='selected'?'selected':Array.isArray(data.tournaments)&&data.tournaments.length?'selected':'all';
+      // Cached imports make no network requests; don't impose the online HTTP budget on replay.
+      const options={coverageMode:mode,tournaments:mode==='all'?[]:data.tournaments??config.collection.tournaments,maxRequests:0,maxStats:100000,maxMatches:0};
       const collected = await runDailyCollection(data.date, { provider, repos, onProgress, options });
       collected.diagnostics = diagnose(data, options.tournaments ?? config.collection.tournaments);
       const forecasted = services.forecast(data.date);
