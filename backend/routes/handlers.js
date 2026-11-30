@@ -332,6 +332,12 @@ const compiled = routes.map(([method, path, handler]) => {
  * directamente el cuerpo (status 200) o { status, body } explícito.
  */
 async function dispatch(method, pathname, query = {}, body = null) {
+  // Si body es null pero query.body existe, usarlo como body (para compatibilidad con tests)
+  if (body == null && query && query.body) {
+    body = query.body;
+    query = { ...query };
+    delete query.body;
+  }
   for (const r of compiled) {
     if (r.method !== method) continue;
     const m = pathname.match(r.regex);
