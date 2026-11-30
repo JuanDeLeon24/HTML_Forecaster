@@ -29,7 +29,8 @@ function resultFromDb(repos, matchId) {
 function settleMatch(repos, matchId) {
   const { match, stats, result } = resultFromDb(repos, matchId);
   const open = repos.openPredictionsFor(matchId);
-  if (!open.length) return 0;
+  if (!match) return 0;
+  if (!open.length && !(repos.openValueBets?.(matchId)||[]).length) return 0;
   if (['postponed', 'canceled'].includes(match.status)) {
     for (const p of open) repos.settlePrediction(p.id, null);
     return 0;
@@ -38,8 +39,7 @@ function settleMatch(repos, matchId) {
   let n = 0;
   for (const p of open) {
     const outcome = settle({ market: p.market, selection: p.selection, line: p.line }, result);
-    repos.settlePrediction(p.id, outcome);
-    if (outcome !== null) n++;
+    if (outcome !== null) {repos.settlePrediction(p.id, outcome);n++;}
   }
   // Apuestas de valor registradas antes del partido
   for (const v of repos.openValueBets ? repos.openValueBets(matchId) : []) {
@@ -60,7 +60,8 @@ async function settlePending({ provider, repos, minAgeSec = 9000 }) {
   const summary = { matches: pending.length, settledMatches: 0, predictions: 0, stillOpen: 0, errors: 0 };
   for (const m of pending) {
     try {
-      await refreshMatchResult(m.id, { provider, repos });
+      const fresh=await refreshMatchResult(m.id, { provider, repos });
+      if(!fresh){summary.stillOpen++;continue;}
       const n = settleMatch(repos, m.id);
       if (n > 0) { summary.settledMatches++; summary.predictions += n; } else summary.stillOpen++;
     } catch (err) {
