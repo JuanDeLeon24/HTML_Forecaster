@@ -7,7 +7,7 @@
 
 const HF = {
   pages: {},
-  frontendRevision: 'results-r2',
+  frontendRevision: 'dependency-r1',
   /** En la versión de archivo único, HF.transport ejecuta la API dentro del navegador. */
   transport: null,
   async api(path, opts = {}) {
@@ -32,6 +32,15 @@ const HF = {
     if(r.error)throw new Error(String(r.error));
     if(r.date!==date||!Number.isInteger(r.matchesChecked)||!Number.isInteger(r.predictionsSettled))throw new Error('Respuesta de resultados incompatible o incompleta. Actualiza el servidor y el HTML a la misma versión.');
     return {...r,message:typeof r.message==='string'&&r.message.trim()?r.message:`Jornada ${date}: ${r.matchesChecked} partidos consultados · ${r.predictionsSettled} predicciones liquidadas.`,issues:Array.isArray(r.issues)?r.issues.filter(x=>x&&typeof x==='object'):[]};
+  },
+  dependencyReport(r) {
+    if(!r?.available)return '<div class="ko">'+HF.esc(r?.reason||'Análisis no disponible')+'</div>';
+    const labels={duplicate:'Duplicada',equivalent:'Equivalente',nested:'Una implica la otra',exclusive:'Contradictorias',overlap:'Solapamiento lógico',unknown_dependence:'Dependencia no estimada'};
+    const d=r.dependency;
+    const warning=d?.sameMatch?'<div class="warn-box">Mismo encuentro: selecciones relacionadas o potencialmente relacionadas. Compatibilidad con operadores no verificada.</div>':'';
+    const pairs=(d?.pairs||[]).map(p=>'<li>'+HF.esc(p.first)+' / '+HF.esc(p.second)+' · '+HF.esc(labels[p.relation]||'No determinado')+'</li>').join('');
+    const estimate=r.probabilityKind==='independence_scenario'?'Escenario de independencia (no validado)':'Probabilidad conjunta del modelo';
+    return warning+'<div class="font-semibold">'+estimate+': '+HF.pct(r.joint,1)+'</div>'+(r.bounds?'<div class="text-xs muted">Límites matemáticos: '+HF.pct(r.bounds.lower,1)+' – '+HF.pct(r.bounds.upper,1)+'</div>':'')+(pairs?'<ul class="list-disc pl-5 text-sm">'+pairs+'</ul>':'')+'<div class="text-xs muted">'+HF.esc((r.assumptions||[]).join(' '))+'</div>';
   },
   /** Enlace a una página: rutas reales en el servidor, #/ruta en el archivo único. */
   link(page, params = {}) {
@@ -89,8 +98,28 @@ const HF = {
   esc(s) { return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); },
   pct(p, d = 0) { return p === null || p === undefined || Number.isNaN(p) ? '—' : `${(p * 100).toFixed(d)}%`; },
   n(x, d = 2) { return x === null || x === undefined || Number.isNaN(x) ? '—' : Number(x).toFixed(d); },
-  time(unix) { return new Date(unix * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); },
-  dateTime(unix) { return new Date(unix * 1000).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }); },
+  // Use the same time zone as the match-day API, not an implicit device offset.
+  time(unix) {
+    if(!Number.isFinite(unix)||unix<=0)return '—';
+    return new Intl.DateTimeFormat('es-CO',{timeZone:HF.tz||undefined,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(unix*1000));
+  },
+  dateTime(unix) {
+    if(!Number.isFinite(unix)||unix<=0)return '—';
+    return new Intl.DateTimeFormat('es-CO',{timeZone:HF.tz||undefined,day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(unix*1000));
+  },
+  kickoffZone() { return HF.tz||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'; },
+  // General analysis export, no third-party account access or submission.
+  forecastReport(matches,minimum=0) {
+    const lines=['HTML_FORECASTER · Informe de pronósticos', 'Zona horaria: '+HF.kickoffZone(), 'Probabilidades estimadas, no resultados garantizados ni cuotas verificadas.', ''];
+    for(const m of [...matches].sort((a,b)=>a.startTime-b.startTime)){
+      const options=(m.forecast?.opportunities||[]).filter(o=>Number.isFinite(o.probability)&&o.probability>=minimum);
+      if(!options.length)continue;
+      lines.push(HF.dateTime(m.startTime)+' · '+m.home+' vs '+m.away+' · '+(m.tournament||'')+' · '+m.status);
+      for(const o of options)lines.push('  '+o.label+' · '+HF.pct(o.probability,1)+' · '+({won:'Acertado',lost:'Fallado',void:'Anulado',pending:'Pendiente',unrecorded:'Sin registro'}[o.result]||'Sin registro'));
+      lines.push('');
+    }
+    return lines.join('\n');
+  },
   dateLabel(iso) { const [y, m, d] = String(iso || '').split('-'); return y && m && d ? `${d}/${m}/${y}` : String(iso || ''); },
   /** Zona horaria de la configuración (llega con /health); si no, la del navegador. */
   tz: null,

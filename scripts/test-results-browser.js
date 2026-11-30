@@ -21,6 +21,11 @@ async function main(){
    await page.click('#settle-date');
    await page.waitForFunction(()=>document.querySelector('#job-label')?.textContent.includes('no devolvió un resumen'));
    await page.waitForFunction(()=>!document.querySelector('#settle-date').disabled);
+   const time=await page.evaluate(()=>{HF.tz='America/Bogota';return HF.dateTime(Date.parse('2026-12-01T02:30:00Z')/1000);});
+   assert.match(time,/30\/11\/2026.*21:30/);
+   await page.waitForSelector('#export-analysis');
+   const diagnosis=await page.evaluate(()=>HF.dependencyReport({available:true,joint:.5,probabilityKind:'independence_scenario',bounds:{lower:.2,upper:.7},dependency:{sameMatch:true,pairs:[{first:'OU|over|1.5',second:'BTTS|yes|0',relation:'nested'}]},assumptions:[]}));
+   assert.match(diagnosis,/Una implica la otra/);assert.match(diagnosis,/no verificada/);assert.match(diagnosis,/independencia/);
    assert.deepEqual(errors,[]);console.log('BROWSER_RESULTS_OK '+url);
    await page.close();
   }

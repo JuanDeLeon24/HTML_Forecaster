@@ -38,4 +38,8 @@ function dayRange(date, tz = config.timezone) {
   return [start(date), start(shiftDate(date, 1))];
 }
 
-module.exports = { localDate, today, shiftDate, isIsoDate, nowSec, dayRange };
+function kickoffLabel(unixSeconds,tz=config.timezone){
+  if(!Number.isFinite(unixSeconds)||unixSeconds<=0)return 'Fecha/hora no disponible';
+  return new Intl.DateTimeFormat('es-CO',{timeZone:tz,day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(unixSeconds*1000));
+}
+module.exports = { localDate, today, shiftDate, isIsoDate, nowSec, dayRange, kickoffLabel };

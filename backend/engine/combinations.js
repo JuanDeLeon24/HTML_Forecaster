@@ -32,9 +32,42 @@ function marginal(output, leg) {
   }
 }
 
+// Classify logical relationships, independently of estimated probabilities.
+// A finite witness grid is sufficient for these integer-score predicates with
+// nonnegative half-integer thresholds: beyond the largest threshold, only the
+// relative ordering of the two scores matters.
+function pairRelation(a,b){
+  if(legKey(a)===legKey(b))return 'duplicate';
+  const pa=scorePredicate(a),pb=scorePredicate(b);
+  if(!pa||!pb){
+    if(a.market!==b.market)return 'unknown_dependence';
+    if(pa||pb)return 'unknown_dependence';
+    if(a.selection!==b.selection){
+      const over=a.selection==='over'?a:b,under=a.selection==='under'?a:b;
+      return over.line>=under.line?'exclusive':'overlap';
+    }
+    return 'nested';
+  }
+  const limit=Math.max(2,Math.ceil(a.line||0),Math.ceil(b.line||0))+2;
+  if(limit>100)return 'unknown_dependence';
+  let both=false,onlyA=false,onlyB=false;
+  for(let h=0;h<=limit;h++)for(let v=0;v<=limit;v++){
+    const x=pa(h,v),y=pb(h,v);
+    both||=x&&y;onlyA||=x&&!y;onlyB||=!x&&y;
+  }
+  return !both?'exclusive':!onlyA&&!onlyB?'equivalent':!onlyA||!onlyB?'nested':'overlap';
+}
+function dependencyAudit(legs){
+  const pairs=[];
+  for(let i=0;i<legs.length;i++)for(let j=i+1;j<legs.length;j++)pairs.push({first:legKey(legs[i]),second:legKey(legs[j]),relation:pairRelation(legs[i],legs[j])});
+  return {scope:'same_match',externalCompatibility:'not_verified',sameMatch:legs.length>1,pairs,hasExclusive:pairs.some(p=>p.relation==='exclusive'),hasRedundancy:pairs.some(p=>['duplicate','nested','equivalent'].includes(p.relation)),hasUnknown:pairs.some(p=>p.relation==='unknown_dependence')};
+}
 function jointProbability(output, legs) {
   if(!Array.isArray(legs)||!legs.length||legs.some(l=>!l||typeof l!=='object'))return {available:false,reason:'Selecciones inválidas'};
   const matrix = output?.scoreMatrix;
+  // Reject unsupported legs before classifying them; the predicate assumes valid input.
+  if(legs.some(l=>{const p=marginal(output,l);return !Number.isFinite(p)||p<0||p>1;}))return {available:false,reason:'Mercado sin pronóstico disponible'};
+  const dependency=dependencyAudit(legs);
   const goalPreds = [];
   const others = [];
   const countGroups=new Map(),seen=new Set();
@@ -59,22 +92,30 @@ function jointProbability(output, legs) {
   let pGoals = 1;
   if (goalPreds.length) {
     if(!Array.isArray(matrix)||!matrix.length||matrix.some(row=>!Array.isArray(row)||row.some(p=>!Number.isFinite(p)||p<0||p>1)))return {available:false,reason:'Matriz inválida'};
+    const sum=matrix.reduce((s,row)=>s+row.reduce((a,b)=>a+b,0),0);
+    if(Math.abs(sum-1)>0.001)return {available:false,reason:'Matriz de marcadores no normalizada',dependency};
     pGoals = 0;
     for (let h = 0; h < matrix.length; h++) for (let a = 0; a < matrix[h].length; a++) {
       if (goalPreds.every((f) => f(h, a))) pGoals += matrix[h][a];
     }
   }
+  const familyProbs=[...(goalPreds.length?[pGoals]:[]),...others];
+  const lowerBound=Math.max(0,familyProbs.reduce((a,b)=>a+b,0)-Math.max(0,familyProbs.length-1));
+  const upperBound=Math.min(1,...familyProbs);
   const joint = Math.max(0,Math.min(1,others.reduce((x, y) => x * y, pGoals)));
   const naive = individual.reduce((x, l) => x * l.probability, 1);
   return {
     available: true,
+    dependency,
+    probabilityKind:familyProbs.length>1?'independence_scenario':'single_family_model',
+    bounds:{lower:lowerBound,upper:upperBound},
     individual,
     joint,
     naiveProduct: naive,
     correlationLift: naive > 0 ? joint / naive : null,
     risk: joint >= 0.7 ? 'bajo' : joint >= 0.5 ? 'medio' : 'alto',
     fairOdds: joint > 0 ? 1 / joint : null,
-    assumptions: others.length ? ['Corners y tarjetas tratados como independientes entre familias; las líneas del mismo conteo no son independientes.'] : [],
+    assumptions: familyProbs.length>1 ? ['Escenario teórico de independencia entre familias. Dependencia real no estimada; el intervalo muestra límites matemáticos, no un intervalo de confianza.'] : [],
   };
 }
 
@@ -116,4 +157,4 @@ function suggestCombinations(output, { minJoint = 0.45, maxLegP = 0.95, top = 5 
     .map((c) => ({ ...c, label: c.legs.map((l) => label(l, names)).join(' + ') }));
 }
 
-module.exports = { jointProbability, suggestCombinations, marginal, CANDIDATE_LEGS };
+module.exports = { jointProbability, suggestCombinations, marginal, CANDIDATE_LEGS, pairRelation, dependencyAudit };

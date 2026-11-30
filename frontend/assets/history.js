@@ -38,7 +38,7 @@ async function load() {
     ],
   }));
   HF.table($('tbl'), {
-    columns: ['Fecha', 'Partido', 'Pick principal', 'Resultado', 'Pick', 'Acierto ≥50%', 'Causas detectadas'],
+    columns: ['Fecha y hora ('+HF.kickoffZone()+')', 'Partido', 'Pick principal', 'Resultado', 'Pick', 'Acierto ≥50%', 'Causas detectadas'],
     rows, empty: 'Aún no hay pronósticos guardados.',
   });
 }
