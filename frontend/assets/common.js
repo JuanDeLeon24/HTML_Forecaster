@@ -7,7 +7,7 @@
 
 const HF = {
   pages: {},
-  frontendRevision: 'dependency-r1',
+  frontendRevision: 'dependency-r2',
   /** En la versión de archivo único, HF.transport ejecuta la API dentro del navegador. */
   transport: null,
   async api(path, opts = {}) {
