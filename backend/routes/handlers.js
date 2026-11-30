@@ -14,7 +14,7 @@ const { evaluateValue } = require('../engine/valueBets');
 const { marginal } = require('../engine/combinations');
 const { sendWhatsApp, buildTopMessage } = require('../lib/whatsapp');
 const { isIsoDate, today, nowSec, localDate, shiftDate } = require('../lib/dates');
-const { buildRankings } = require('../engine/ranking');
+const { buildRankings, opportunitiesFor } = require('../engine/ranking');
 const { jointProbability } = require('../engine/combinations');
 const { fullReport, monitoring } = require('../validation/metrics');
 const { runBacktests } = require('../backtesting');
@@ -74,13 +74,16 @@ const routes = [
         forecast: f ? {
           status: f.output.status, reason: f.output.reason ?? null, createdAt: f.createdAt,
           p1X2: f.output.probabilities?.['1X2'] ?? null, over25: f.output.probabilities?.OU.over['2.5'] ?? null,
-          btts: f.output.probabilities?.BTTS.yes ?? null, pick: f.output.pick ?? null, lambdas: f.output.lambdas ?? null,
+          btts: f.output.probabilities?.BTTS?.yes ?? null, pick: f.output.pick ?? null, lambdas: f.output.lambdas ?? null,
+          opportunities:opportunitiesFor(f),
           quality: { score: f.quality.score, grade: f.quality.grade },
           confidence: f.output.confidence ? { score: f.output.confidence.score, grade: f.output.confidence.grade } : null,
         } : null,
       };
     });
-    return { date, timezone: config.timezone, count: matches.length, matches, nearest: nearestDateWithMatches(repos, date) };
+    const run=repos.lastCollectionFor?.(date);let coverage=null;
+    try{coverage=JSON.parse(run?.summary_json||'null');}catch{}
+    return { date, timezone: config.timezone, count: matches.length, matches, coverage, coverageMode:config.collection.coverageMode||'all', nearest: nearestDateWithMatches(repos, date) };
   }],
 
   ['GET', '/forecasts/:matchId', ({ params }) => {
@@ -97,7 +100,7 @@ const routes = [
     const date = dateOf(query);
     const [from, to] = services.dayRange(date);
     const repos = services.getRepos();
-    const rk = buildRankings(repos.forecastsBetween(from, to), Number(query.limit) || 10);
+    const rk = buildRankings(repos.forecastsBetween(from, to), Math.min(200,Math.max(1,Number.parseInt(query.limit,10)||10)));
     // El ranking de valor refleja la decisión final guardada (incluye el límite de exposición diaria)
     const accepted = new Set(repos.valueBetsBetween(from, to).filter((v) => v.accepted).map((v) => `${v.match_id}|${v.market}|${v.selection}|${v.line}`));
     rk.value = rk.value.filter((v) => accepted.has(`${v.matchId}|${v.market}|${v.selection}|${v.line}`));
@@ -284,8 +287,10 @@ const routes = [
   // ---- acciones (tareas en segundo plano)
   ['POST', '/collect', ({ query, body }) => {
     const date = dateOf(query, body);
+    const mode=body?.coverageMode??config.collection.coverageMode??'all';
+    if(!['all','selected'].includes(mode))throw new ApiError(400,'Cobertura inválida');
     const r = jobs.start('collect', async (progress) => {
-      const collected = await services.collect(date, progress);
+      const collected = await services.collect(date, progress, {coverageMode:mode});
       const forecasted = services.forecast(date);
       return { collected, forecasted };
     });

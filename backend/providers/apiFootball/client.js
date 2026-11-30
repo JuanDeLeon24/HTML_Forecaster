@@ -61,8 +61,12 @@ class ApiFootballProvider extends BaseProvider {
   }
 
   async getScheduledMatches(date) {
-    const json = await this.get(`/fixtures?date=${date}`);
-    return (json?.response ?? []).map((f) => this._mapFixture(f));
+    const timezone=encodeURIComponent(config.timezone||'UTC');
+    const path=`/fixtures?date=${date}&timezone=${timezone}`;
+    const json=await this.get(path),all=[...(json?.response??[])];
+    const total=Number(json?.paging?.total)||1;
+    if(total>1){for(let page=2;page<=Math.min(total,20);page++){const next=await this.get(path+'&page='+page);all.push(...(next?.response??[]));}if(total>20)throw new Error('Jornada paginada supera el límite de 20 páginas');}
+    return [...new Map(all.map(f=>[f.fixture.id,this._mapFixture(f)])).values()];
   }
   async getTeamRecentMatches(teamId, limit) {
     const id = String(teamId).split(':').pop();

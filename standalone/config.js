@@ -22,6 +22,9 @@ const config = {
     historyDepth: s.historyDepth ?? 20,
     statsDepth: s.statsDepth ?? 10,
     h2hStatsDepth: 5,
+    coverageMode:s.coverageMode==='selected'?'selected':'all',
+    maxRequestsPerRun:85,maxStatsPerRun:25,teamHistoryMaxAgeDays:3,
+    collectorBudget: Math.max(20,Math.min(500,Number(s.collectorBudget)||150)),
     tournaments: Array.isArray(s.tournaments) ? s.tournaments : [17, 18, 8, 23, 35, 34, 7, 679, 17015],
     maxMatches: s.maxMatches ?? 0,
     bootstrapSeasons: 2,
@@ -44,6 +47,8 @@ config.saveSettings = (next) => {
   if (merged.intervalMs !== undefined) config.http.minIntervalMs = merged.intervalMs;
   if (merged.historyDepth !== undefined) config.collection.historyDepth = merged.historyDepth;
   if (merged.statsDepth !== undefined) config.collection.statsDepth = merged.statsDepth;
+  if(merged.coverageMode)config.collection.coverageMode=merged.coverageMode==='selected'?'selected':'all';
+  if(merged.collectorBudget)config.collection.collectorBudget=Math.max(20,Math.min(500,Number(merged.collectorBudget)||150));
   if (merged.tournaments) config.collection.tournaments = merged.tournaments;
   if (merged.maxMatches !== undefined) config.collection.maxMatches = merged.maxMatches;
   return merged;
