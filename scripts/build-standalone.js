@@ -50,7 +50,7 @@ async function main() {
 
   const wasm = fs.readFileSync(r('node_modules/sql.js/dist/sql-wasm.wasm')).toString('base64');
   const chartJs = read(r('node_modules/chart.js/dist/chart.umd.js'));
-  const pageJs = ['common.js', 'index.js', 'analysis.js', 'stats.js', 'history.js', 'value.js'].map((f) => read(r('frontend/assets', f))).join('\n;\n')
+  const pageJs = ['common.js', 'index.js', 'analysis.js', 'stats.js', 'history.js', 'value.js', 'capital-core.js', 'capital.js'].map((f) => read(r('frontend/assets', f))).join('\n;\n')
     + '\n;\n' + read(r('standalone/settings.js'));
   // Preserve JS syntax (including URLs, regexes and template literals); regex comment stripping is unsafe.
   const pageJsMin=(await esbuild.transform(pageJs,{loader:'js',target:'es2020',minifyWhitespace:true,legalComments:'none'})).code;

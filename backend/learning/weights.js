@@ -19,7 +19,7 @@ const { createLogger } = require('../lib/logger');
 const { fitRho } = require('../models/poisson');
 const logistic = require('../models/logistic');
 const { chooseCalibration, calibrationError, sharpness } = require('../calibration');
-const { splits, pairedImprovement, detectDrift } = require('./walkForward');
+const { temporalFolds, temporalHoldout, pairedImprovement, detectDrift } = require('./walkForward');
 const { runBacktests } = require('../backtesting');
 const { binaryMetrics } = require('../validation/metrics');
 
@@ -32,9 +32,13 @@ function collect1X2(repos, tournamentId = null) {
   const rows = repos.settledPredictions({ market: '1X2' });
   const byF = new Map();
   for (const r of rows) {
-    if (!r.components_json) continue;
-    if (!byF.has(r.forecast_id)) byF.set(r.forecast_id, { t: r.start_time });
-    byF.get(r.forecast_id)[r.selection] = { c: JSON.parse(r.components_json), o: r.outcome };
+    if (!r.components_json || !['1','X','2'].includes(r.selection) || ![0,1].includes(r.outcome)) continue;
+    let c;try{c=JSON.parse(r.components_json);}catch{continue;}if(!c||typeof c!=='object')continue;
+    if (!byF.has(r.forecast_id)) byF.set(r.forecast_id, { t: r.start_time, knownAt: r.settled_at });
+    const g=byF.get(r.forecast_id);
+    if(r.settled_at===null||g.knownAt===null)g.knownAt=null;
+    else if(Number.isFinite(r.settled_at))g.knownAt=Math.max(g.knownAt??0,r.settled_at);
+    g[r.selection] = { c, o: r.outcome };
   }
   // Filtrar por torneo si se especifica
   if (tournamentId) {
@@ -51,12 +55,16 @@ function collect1X2(repos, tournamentId = null) {
   return [...byF.values()].filter((g) => g['1'] && g.X && g['2']).sort((a, b) => a.t - b.t);
 }
 
+function usableModel(g,m){
+  const p=['1','X','2'].map(k=>g[k]?.c?.[m]);
+  return p.every(x=>Number.isFinite(x)&&x>=0&&x<=1)&&Math.abs(p.reduce((a,b)=>a+b,0)-1)<.005;
+}
 function blendLoss(g, w) {
   let tw = 0;
   const p = { 1: 0, X: 0, 2: 0 };
   for (const m of MODELS) {
     const wm = w[m] || 0;
-    if (!wm || g['1'].c[m] === null || g['1'].c[m] === undefined) continue;
+    if (!Number.isFinite(wm) || wm<=0 || !usableModel(g,m)) continue;
     for (const k of ['1', 'X', '2']) p[k] += wm * g[k].c[m];
     tw += wm;
   }
@@ -71,6 +79,7 @@ const meanLoss = (groups, w) => {
 
 /** Rejilla sobre el símplex (paso 0.1) para los modelos con datos. */
 function optimize(groups, available) {
+  if(!available.length)return null;
   const steps = 10;
   let best = null;
   const rec = (i, left, w) => {
@@ -100,15 +109,18 @@ function learnEnsembleWeights(repos, { current, minSamples = config.model.minLea
     record(false, reason);
     return { updated: false, reason, sampleSize: groups.length, tournamentId };
   }
-  const available = MODELS.filter((m) => groups.filter((g) => g['1'].c[m] !== null && g['1'].c[m] !== undefined).length >= minSamples / 2);
+  const availableFor = (rs) => MODELS.filter(m=>rs.filter(g=>usableModel(g,m)).length>=Math.max(1,Math.ceil(rs.length/2)));
+  const available=availableFor(groups);
+  if(!available.length){const reason='Sin modelos con probabilidades completas suficientes';record(false,reason);return {updated:false,reason,sampleSize:groups.length,tournamentId};}
 
   // Validación temporal (expanding window): optimizar con el pasado, evaluar con el bloque siguiente
   const lossBase = [], lossCand = [];
   let inSampleGain = 0, folds = 0;
-  for (const s of splits(groups.length, { folds: 3, mode: 'expanding', minTrain: Math.floor(groups.length * 0.4) })) {
-    const train = groups.slice(...s.train);
-    const test = groups.slice(...s.test);
-    const opt = optimize(train, available);
+  for (const s of temporalFolds(groups, { folds: 3, mode: 'expanding', minTrain: Math.floor(groups.length * 0.4) })) {
+    const {train,test}=s;
+    if(train.length<Math.max(2,Math.floor(minSamples*.25)))continue;
+    const opt=optimize(train,availableFor(train));
+    if(!opt||!Number.isFinite(opt.loss)||!Number.isFinite(meanLoss(train,cur)))continue;
     inSampleGain += meanLoss(train, cur) - opt.loss;
     folds++;
     for (const g of test) {
@@ -121,7 +133,8 @@ function learnEnsembleWeights(repos, { current, minSamples = config.model.minLea
   const metric = { folds, holdoutN: imp.n, holdoutImprovement: imp.mean, se: imp.se, t: imp.t, inSampleImprovement: avgInSample, available, tournamentId };
 
   let reason = null;
-  if (imp.mean <= 0.0002) reason = 'Los pesos optimizados no mejoran fuera de muestra de forma relevante (≥ 0.0002 de Brier).';
+  if (imp.n < Math.max(2,Math.floor(minSamples*.2))) reason='Muestra temporal verificable insuficiente';
+  else if (imp.mean <= 0.0002) reason = 'Los pesos optimizados no mejoran fuera de muestra de forma relevante (≥ 0.0002 de Brier).';
   else if (imp.t < 1) reason = `Alta varianza: mejora ${imp.mean.toFixed(5)} < 1 error estándar (${imp.se.toFixed(5)}).`;
   else if (avgInSample > 0 && imp.mean < 0.25 * avgInSample) reason = 'Evidencia de sobreajuste: la mejora dentro de muestra no se sostiene fuera de muestra.';
   if (reason) {
@@ -148,7 +161,7 @@ function learnEnsembleWeights(repos, { current, minSamples = config.model.minLea
 function learnLogistic(repos, { minSamples = config.model.minLogisticSample } = {}) {
   const started = now();
   const data = repos.settledForecastOutputs()
-    .map((r) => ({ x: logistic.featuresOf(r.output), y: r.result, t: r.t, poisson: r.output.models?.poisson }))
+    .map((r) => ({ x: logistic.featuresOf(r.output), y: r.result, t: r.t, knownAt:r.knownAt, poisson: r.output.models?.poisson }))
     .filter((r) => r.x && r.y && r.poisson)
     .sort((a, b) => a.t - b.t);
   if (data.length < minSamples) {
@@ -156,9 +169,10 @@ function learnLogistic(repos, { minSamples = config.model.minLogisticSample } = 
     repos.recordTraining?.({ model_name: 'logistic', training_samples: data.length, validation_samples: 0, adopted: false, reason, started_at: started });
     return { updated: false, reason, sampleSize: data.length };
   }
-  const cut = Math.floor(data.length * (1 - config.model.holdoutFraction));
-  const model = logistic.train(data.slice(0, cut).map((d) => d.x), data.slice(0, cut).map((d) => d.y), { l2: config.model.logisticL2 });
-  const test = data.slice(cut);
+  const {train,test}=temporalHoldout(data,config.model.holdoutFraction);
+  const cut=train.length;
+  if(cut<2||test.length<2){const reason='Muestra temporal verificable insuficiente';repos.recordTraining?.({model_name:'logistic',training_samples:cut,validation_samples:test.length,adopted:false,reason,started_at:started});return {updated:false,reason,sampleSize:data.length};}
+  const model = logistic.train(train.map(d=>d.x),train.map(d=>d.y),{l2:config.model.logisticL2});
   const loss = (p, y) => ['1', 'X', '2'].reduce((s, k) => s + (p[k] - (k === y ? 1 : 0)) ** 2, 0);
   const lb = test.map((d) => loss(d.poisson, d.y));
   const lc = test.map((d) => loss(logistic.predict(model, d.x), d.y));
@@ -177,7 +191,7 @@ function learnCalibration(repos) {
   const out = {};
   for (const [market, selection] of CAL_FAMILIES) {
     const rows = repos.settledPredictions({ market }).filter((r) => !selection || r.selection === selection);
-    const pts = rows.map((r) => ({ p: r.raw_probability ?? r.probability, o: r.outcome, t: r.start_time }));
+    const pts = rows.map((r) => ({ p: r.raw_probability ?? r.probability, o: r.outcome, t: r.start_time, knownAt:r.settled_at })).filter(x=>Number.isFinite(x.p)&&x.p>=0&&x.p<=1&&[0,1].includes(x.o));
     const res = chooseCalibration(pts, { minSample: config.model.minCalibrationSample, holdoutFraction: config.model.holdoutFraction });
     const metricRows = pts.map((x) => ({ probability: x.p, outcome: x.o }));
     const ce = calibrationError(metricRows);

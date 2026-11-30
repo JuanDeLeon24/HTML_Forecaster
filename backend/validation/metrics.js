@@ -14,6 +14,7 @@
  * 1X2 se evalúa aparte como multiclase. Las métricas por mercado muestran todas las filas.
  */
 const EPS = 1e-12;
+const { auditPicks, compareModels, valid } = require('./accuracyAudit');
 const { calibrationError, sharpness, sharpnessDistribution } = require('../calibration');
 
 function binaryMetrics(rows, threshold = 0.5) {
@@ -99,13 +100,17 @@ function primaryRows(rows) {
 }
 
 function bootstrapCI(rows, metricFn, iterations = 1000, seed = 42) {
-  if (rows.length < 2) return null;
+  // Resample match clusters rather than correlated markets as independent rows.
+  const groups = new Map();
+  rows.forEach((r,i)=>{ const k=r.match_id??r.forecast_id??('row:'+i); if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r); });
+  const clusters = [...groups.values()];
+  if (clusters.length < 2) return null;
   let s = seed >>> 0;
   const rng = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2 ** 32; };
   const est = [];
   for (let i = 0; i < iterations; i++) {
-    const sample = new Array(rows.length);
-    for (let j = 0; j < rows.length; j++) sample[j] = rows[Math.floor(rng() * rows.length)];
+    const sample = [];
+    for (let j = 0; j < clusters.length; j++) for(const row of clusters[Math.floor(rng() * clusters.length)])sample.push(row);
     const v = metricFn(sample);
     if (v !== null && Number.isFinite(v)) est.push(v);
   }
@@ -129,6 +134,8 @@ function calibrationQuantiles(rows, bins = 10) {
 }
 
 function fullReport(rows) {
+  const predictionAudit = auditPicks(rows);
+  rows = rows.filter(valid);
   const byMarket = {};
   for (const r of rows) (byMarket[r.market] ??= []).push(r);
   const picks = rows.filter((r) => r.is_pick);
@@ -142,6 +149,8 @@ function fullReport(rows) {
   return {
     events: prim.length,
     rowsTotal: rows.length,
+    predictionAudit,
+    modelComparison: compareModels(rows),
     overall: withCal(prim),
     ci: {
       brier: bootstrapCI(prim, (x) => binaryMetrics(x).brier),

@@ -100,3 +100,7 @@ API-Football, Football-Data, etc. sin tocar el núcleo (ver `docs/ARCHITECTURE.m
 - [docs/AUDIT.md](docs/AUDIT.md): auditoría de la v0.3
 - [docs/COMPLIANCE.md](docs/COMPLIANCE.md): cumplimiento de la especificación Enterprise, punto por punto
 - [docs/DATABASE.md](docs/DATABASE.md) y [docs/CALIBRATION.md](docs/CALIBRATION.md)
+
+
+## Auditoría y capital
+Consulta [Auditoría predictiva y control de capital](docs/ACCURACY_CAPITAL.md). El panel Capital registra operaciones manuales y simulaciones virtuales; no ejecuta apuestas. Reconstruye el HTML independiente con `npm run build:standalone`.

@@ -10,6 +10,7 @@
  */
 const { fitIsotonic, applyIsotonic } = require('./isotonic');
 const { fitPlatt, applyPlatt } = require('./platt');
+const {temporalHoldout}=require('../learning/walkForward');
 
 function calibrationError(rows, bins = 10) {
   const b = Array.from({ length: bins }, () => ({ n: 0, p: 0, o: 0 }));
@@ -51,11 +52,10 @@ const FITTERS = { platt: fitPlatt, isotonic: fitIsotonic };
  * @returns { method, model, n, holdout: {...}, adopted, reason }
  */
 function chooseCalibration(points, { minSample = 300, holdoutFraction = 0.3, minGain = 0.0005 } = {}) {
-  const pts = points.slice().sort((a, b) => a.t - b.t);
+  const pts = points.filter(x=>Number.isFinite(x.t)&&Number.isFinite(x.p)&&x.p>=0&&x.p<=1&&[0,1].includes(x.o)).sort((a, b) => a.t - b.t);
   if (pts.length < minSample) return { adopted: false, method: 'none', n: pts.length, reason: `muestra insuficiente (${pts.length} < ${minSample})` };
-  const cut = Math.floor(pts.length * (1 - holdoutFraction));
-  const train = pts.slice(0, cut);
-  const test = pts.slice(cut);
+  const {train,test}=temporalHoldout(pts,holdoutFraction);
+  if(train.length<2||test.length<2)return {adopted:false,method:'none',n:pts.length,reason:'muestra temporal verificable insuficiente'};
   const base = test.map((x) => (x.p - x.o) ** 2);
   const results = {};
   let best = null;

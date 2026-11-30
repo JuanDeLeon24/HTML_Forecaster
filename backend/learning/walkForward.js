@@ -44,4 +44,23 @@ function detectDrift(losses, { recent = 50, minHistory = 100 } = {}) {
   return { drift: z > 2, z, recentLoss: mr, historicalLoss: mh, n: losses.length };
 }
 
-module.exports = { splits, pairedImprovement, detectDrift };
+// Respect simultaneous kickoffs and the time an outcome became observable.
+// Legacy synthetic callers omit knownAt; explicit null means unknown and is excluded.
+function knownBefore(row,cutoff){
+  const k=row.knownAt===undefined?row.t:row.knownAt;
+  return Number.isFinite(row.t)&&row.t<cutoff&&Number.isFinite(k)&&k<cutoff;
+}
+function temporalHoldout(rows,fraction=.3){
+  const cut=Math.floor(rows.length*(1-fraction)), cutoff=rows[cut]?.t;
+  if(!Number.isFinite(cutoff))return {train:[],test:[]};
+  return {train:rows.filter(r=>knownBefore(r,cutoff)),test:rows.filter(r=>Number.isFinite(r.t)&&r.t>=cutoff),cutoff};
+}
+function temporalFolds(rows,options={}){
+  return splits(rows.length,options).map(s=>{
+    const start=rows[s.test[0]]?.t,end=rows[s.test[1]]?.t??Infinity;
+    if(!Number.isFinite(start)||end<=start)return null;
+    return {train:rows.slice(s.train[0],s.train[1]).filter(r=>knownBefore(r,start)),
+      test:rows.filter(r=>r.t>=start&&r.t<end),cutoff:start};
+  }).filter(s=>s&&s.train.length&&s.test.length);
+}
+module.exports = { splits, pairedImprovement, detectDrift, temporalHoldout, temporalFolds };
