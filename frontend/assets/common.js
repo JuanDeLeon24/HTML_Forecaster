@@ -7,7 +7,7 @@
 
 const HF = {
   pages: {},
-  frontendRevision: 'results-r3',
+  frontendRevision: 'dependency-r1',
   /** En la versión de archivo único, HF.transport ejecuta la API dentro del navegador. */
   transport: null,
   async api(path, opts = {}) {
@@ -32,6 +32,15 @@ const HF = {
     if(r.error)throw new Error(String(r.error));
     if(r.date!==date||!Number.isInteger(r.matchesChecked)||!Number.isInteger(r.predictionsSettled))throw new Error('Respuesta de resultados incompatible o incompleta. Actualiza el servidor y el HTML a la misma versión.');
     return {...r,message:typeof r.message==='string'&&r.message.trim()?r.message:`Jornada ${date}: ${r.matchesChecked} partidos consultados · ${r.predictionsSettled} predicciones liquidadas.`,issues:Array.isArray(r.issues)?r.issues.filter(x=>x&&typeof x==='object'):[]};
+  },
+  dependencyReport(r) {
+    if(!r?.available)return '<div class="ko">'+HF.esc(r?.reason||'Análisis no disponible')+'</div>';
+    const labels={duplicate:'Duplicada',equivalent:'Equivalente',nested:'Una implica la otra',exclusive:'Contradictorias',overlap:'Solapamiento lógico',unknown_dependence:'Dependencia no estimada'};
+    const d=r.dependency;
+    const warning=d?.sameMatch?'<div class="warn-box">Mismo encuentro: selecciones relacionadas o potencialmente relacionadas. Compatibilidad con operadores no verificada.</div>':'';
+    const pairs=(d?.pairs||[]).map(p=>'<li>'+HF.esc(p.first)+' / '+HF.esc(p.second)+' · '+HF.esc(labels[p.relation]||'No determinado')+'</li>').join('');
+    const estimate=r.probabilityKind==='independence_scenario'?'Escenario de independencia (no validado)':'Probabilidad conjunta del modelo';
+    return warning+'<div class="font-semibold">'+estimate+': '+HF.pct(r.joint,1)+'</div>'+(r.bounds?'<div class="text-xs muted">Límites matemáticos: '+HF.pct(r.bounds.lower,1)+' – '+HF.pct(r.bounds.upper,1)+'</div>':'')+(pairs?'<ul class="list-disc pl-5 text-sm">'+pairs+'</ul>':'')+'<div class="text-xs muted">'+HF.esc((r.assumptions||[]).join(' '))+'</div>';
   },
   /** Enlace a una página: rutas reales en el servidor, #/ruta en el archivo único. */
   link(page, params = {}) {
