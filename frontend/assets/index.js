@@ -34,7 +34,7 @@ root.innerHTML = `
   <section class="grid grid-cols-2 md:grid-cols-4 gap-3" id="kpis"></section>
   <section class="panel">
     <div class="panel-h"><h2>Rankings y opciones</h2><div class="tabs" id="rank-tabs"></div></div>
-    <div class="panel-b flex flex-wrap gap-2 items-center"><label>Probabilidad mínima (opciones): <input type="number" id="min-prob" min="0" max="100" value="65" class="w-20"> %</label><span class="text-xs muted">Estimaciones individuales; no son valor confirmado ni una recomendación de combinarlas.</span></div>
+    <div class="panel-b flex flex-wrap gap-2 items-center"><label>Probabilidad mínima (opciones): <input type="number" id="min-prob" min="0" max="100" value="65" class="w-20"> %</label><span class="text-xs muted">Estimaciones individuales. Varias opciones del mismo encuentro pueden ser interrelacionadas: no representan una múltiple compatible.</span></div>
     <div class="panel-b flex flex-wrap gap-2 items-center"><span class="text-xs muted" id="kickoff-zone"></span><button class="btn btn-ghost" id="export-analysis">Exportar informe de pronósticos (.txt)</button></div>
     <div class="scroll-x" id="rank-body"></div>
   </section>
@@ -47,7 +47,7 @@ root.innerHTML = `
   <p class="text-xs muted">Las probabilidades son estimaciones estadísticas, no certezas. Confianza 0–100 (A+ ≥ 90, A ≥ 80, B ≥ 70, C ≥ 60, D): calidad del dato, acuerdo entre modelos, calibración y precisión del mercado y consistencia de los equipos. El ranking ordena por probabilidad × (0.5 + 0.5 × confianza/100).</p>`;
 
 const TABS = [
-  ['confidence', 'Top confianza'], ['opportunities','Todas las opciones'], ['value', 'Mejor valor (EV)'], ['combinations', 'Combinaciones'],
+  ['confidence', 'Top confianza'], ['opportunities','Todas las opciones'], ['value', 'Mejor valor (EV)'], ['combinations', 'Escenarios conjuntos'],
   ['btts', 'BTTS'], ['over', 'Over 2.5'], ['under', 'Under 2.5'], ['corners', 'Corners +8.5'], ['cards', 'Tarjetas +3.5'],
 ];
 
@@ -160,7 +160,8 @@ const resultBadge=s=>`<span class="${s==='won'?'ok':s==='lost'?'ko':'muted'}">${
 function renderRanking() {
   if(state.tab==='opportunities'){
     const rows=state.matches.filter(m=>m.forecast?.status==='ok').flatMap(m=>visibleOptions(m).map(o=>({...o,matchId:m.id,match:m.home+' vs '+m.away,tournament:m.tournament,status:m.status,startTime:m.startTime}))).sort((a,b)=>b.probability-a.probability);
-    HF.table($('rank-body'),{columns:['Fecha y hora','Partido','Mercado','Prob.','Confianza','Cuota registrada','Estado','Resultado'],sortCol:3,rows:rows.map(o=>({text:[HF.dateTime(o.startTime),o.match,o.tournament,o.label,o.status].join(' '),sort:[o.startTime,o.match,o.label,o.probability,o.confidenceScore??-1,o.odds??-1,o.status,resultLabel(o.result)],cells:[HF.esc(HF.dateTime(o.startTime)),`<a href="${HF.link('analysis',{id:o.matchId})}">${HF.esc(o.match)}</a><div class="text-xs muted">${HF.esc(o.tournament||'')}</div>`,HF.esc(o.label),HF.pct(o.probability,1),o.confidenceScore==null?'—':String(o.confidenceScore),o.odds==null?'—':HF.n(o.odds),HF.esc(matchStatus(o.status)),resultBadge(o.result)]}))});
+    const counts=new Map();for(const o of rows)counts.set(o.matchId,(counts.get(o.matchId)||0)+1);
+    HF.table($('rank-body'),{columns:['Fecha y hora','Partido','Mercado','Prob.','Confianza','Cuota registrada','Estado','Resultado'],sortCol:3,rows:rows.map(o=>({text:[HF.dateTime(o.startTime),o.match,o.tournament,o.label,o.status].join(' '),sort:[o.startTime,o.match,o.label,o.probability,o.confidenceScore??-1,o.odds??-1,o.status,resultLabel(o.result)],cells:[HF.esc(HF.dateTime(o.startTime)),`<a href="${HF.link('analysis',{id:o.matchId})}">${HF.esc(o.match)}</a><div class="text-xs muted">${HF.esc(o.tournament||'')}</div>${counts.get(o.matchId)>1?'<div class="text-xs muted">'+counts.get(o.matchId)+' opciones del mismo encuentro · dependencia posible</div>':''}`,HF.esc(o.label),HF.pct(o.probability,1),o.confidenceScore==null?'—':String(o.confidenceScore),o.odds==null?'—':HF.n(o.odds),HF.esc(matchStatus(o.status)),resultBadge(o.result)]}))});
     return;
   }
   const list = state.rankings?.[state.tab] || [];
@@ -169,7 +170,7 @@ function renderRanking() {
     $('rank-body').innerHTML = `<div class="empty">${msg}</div>`;
     return;
   }
-  const extraH = state.tab === 'value' ? '<th>Cuota</th><th>Edge</th><th>EV</th><th>Stake</th>' : state.tab === 'combinations' ? '<th>Riesgo</th><th>Cuota justa</th>' : '';
+  const extraH = state.tab === 'value' ? '<th>Cuota</th><th>Edge</th><th>EV</th><th>Stake</th>' : state.tab === 'combinations' ? '<th>Tipo de estimación</th><th>Compatibilidad</th>' : '';
   $('rank-body').innerHTML = `<table class="t"><thead><tr><th>#</th><th>Fecha y hora</th><th>Partido</th><th>Selección</th><th>Prob.</th><th>Confianza</th>${extraH}<th>Dato</th></tr></thead><tbody>${list.map((r, i) => `
     <tr><td class="num muted">${i + 1}</td><td class="num">${HF.esc(HF.dateTime(state.matches.find(m=>m.id===r.matchId)?.startTime??r.startTime))}</td>
       <td><a href="${HF.link('analysis', { id: r.matchId })}">${HF.esc(r.match)}</a><div class="text-xs muted">${HF.esc(r.tournament || '')}</div></td>
@@ -177,7 +178,7 @@ function renderRanking() {
       <td class="num" style="min-width:90px">${HF.pct(r.probability, 1)}${HF.pbar(r.probability)}</td>
       <td>${r.confidenceGrade ? HF.cBadge(r.confidenceGrade, r.confidenceScore) : HF.pct(r.confidence, 1)}</td>
       ${state.tab === 'value' ? `<td class="num">${HF.n(r.odds)}</td><td class="num ok">${r.edge !== null && r.edge !== undefined ? '+' + HF.pct(r.edge, 1) : '—'}</td><td class="num ok">+${HF.pct(r.ev, 1)}</td><td class="num">${r.stake !== null && r.stake !== undefined ? HF.n(r.stake) : HF.pct(r.kellyQuarter, 1)}</td>` : ''}
-      ${state.tab === 'combinations' ? `<td>${HF.esc(r.risk)}</td><td class="num">${HF.n(r.fairOdds)}</td>` : ''}
+      ${state.tab === 'combinations' ? `<td>${r.probabilityKind==='independence_scenario'?'Independencia no validada':'Matriz / familia'}</td><td class="text-xs muted">Mismo encuentro · no verificada</td>` : ''}
       <td>${HF.qBadge(r.quality, r.qualityScore)}</td></tr>`).join('')}</tbody></table>`;
 }
 
@@ -198,7 +199,7 @@ function renderMatches() {
     else cells = `<td>${HF.bar3(f.p1X2)}<div class="text-xs muted num mt-1">${HF.pct(f.p1X2[1])} · ${HF.pct(f.p1X2.X)} · ${HF.pct(f.p1X2[2])}</div></td>
       <td class="num text-xs">${HF.n(f.lambdas.home)} – ${HF.n(f.lambdas.away)}</td>
       <td class="num">${HF.pct(f.over25)}</td><td class="num">${HF.pct(f.btts)}</td>
-      <td class="text-xs">${f.pick ? `<div><b>Principal:</b> ${HF.esc(f.pick.label)} <b class="num">${HF.pct(f.pick.probability)}</b> · ${resultBadge(f.pickResult)}</div>` : '—'}<details><summary>${visibleOptions(m).length} opciones ≥ ${state.minProbability}%</summary>${visibleOptions(m).map(o=>`<div>${HF.esc(o.label)} · <b>${HF.pct(o.probability,1)}</b>${o.odds==null?' · sin cuota':' · cuota '+HF.n(o.odds)} · ${resultBadge(o.result)}</div>`).join('')||'No hay opciones en el filtro.'}</details></td>
+      <td class="text-xs">${f.pick ? `<div><b>Principal:</b> ${HF.esc(f.pick.label)} <b class="num">${HF.pct(f.pick.probability)}</b> · ${resultBadge(f.pickResult)}</div>` : '—'}<details><summary>${visibleOptions(m).length} opciones ≥ ${state.minProbability}%</summary><div class="text-xs muted">Opciones del mismo encuentro: pueden ser dependientes o excluyentes.</div>${visibleOptions(m).map(o=>`<div>${HF.esc(o.label)} · <b>${HF.pct(o.probability,1)}</b>${o.odds==null?' · sin cuota':' · cuota '+HF.n(o.odds)} · ${resultBadge(o.result)}</div>`).join('')||'No hay opciones en el filtro.'}</details></td>
       <td>${f.confidence ? HF.cBadge(f.confidence.grade, f.confidence.score) : HF.qBadge(f.quality.grade, f.quality.score)}</td>`;
     return `<tr><td class="num">${HF.esc(HF.dateTime(m.startTime))}<div class="text-xs muted">${HF.esc(matchStatus(m.status))}</div></td>
       <td><a href="${HF.link('analysis', { id: m.id })}">${HF.esc(m.home)} vs ${HF.esc(m.away)}</a> ${score}<div class="text-xs muted">${HF.esc(m.category ? m.category + ' · ' : '')}${HF.esc(m.tournament || '')}</div></td>${cells}</tr>`;

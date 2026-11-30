@@ -5,7 +5,7 @@
  */
 const { round } = require('../lib/math');
 const { label } = require('./markets');
-const { marginal } = require('./combinations');
+const { marginal,jointProbability } = require('./combinations');
 const { rankIndex, grade } = require('./confidence');
 const { legKey } = require('./markets');
 
@@ -48,10 +48,10 @@ function buildRankings(allForecasts, n = 10) {
     .slice(0, n);
 
   const combinations = forecasts
-    .flatMap((f) => (f.output.combinations || []).slice(0, 1).map((c) => ({
+    .flatMap((f) => (f.output.combinations || []).slice(0, 1).map(c=>({...c,...jointProbability(f.output,c.legs||c.individual||[])})).filter(c=>c.available).map((c) => ({
       matchId: f.output.match.id, match: `${f.output.match.home} vs ${f.output.match.away}`, tournament: f.output.match.tournament,
       startTime: f.output.match.startTime, label: c.label, legs: c.individual, probability: round(c.joint), risk: c.risk,
-      fairOdds: round(c.fairOdds, 2), confidence: round(rankIndex(c.joint, f.output.confidence?.score ?? f.quality.score)), confidenceScore: f.output.confidence?.score ?? f.quality.score, quality: f.quality.grade, assumptions: c.assumptions,
+      fairOdds: round(c.fairOdds, 2), confidence: round(rankIndex(c.joint, f.output.confidence?.score ?? f.quality.score)), confidenceScore: f.output.confidence?.score ?? f.quality.score, quality: f.quality.grade, assumptions: c.assumptions, dependency:c.dependency, bounds:c.bounds, probabilityKind:c.probabilityKind,
     })))
     .sort((a, b) => b.confidence - a.confidence)
     .slice(0, n);

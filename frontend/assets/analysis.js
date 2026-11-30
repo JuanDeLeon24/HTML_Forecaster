@@ -51,8 +51,8 @@ function render() {
         ${contextPanel(o, m)}
         ${panel('Marcador exacto (Dixon-Coles)', heatmap(o.scoreMatrix) + `<div class="text-xs muted mt-2">Más probables: ${o.topScores.slice(0, 5).map((s) => `${s.score} (${HF.pct(s.p, 1)})`).join(' · ')}</div>`)}
         ${panel('Valor esperado vs. cuotas', valueTable(o.value))}
-        ${panel('Combinaciones sugeridas', combosList(o.combinations))}
-        ${panel('Combinador', builder())}
+        ${panel('Escenarios conjuntos del modelo (mismo partido)', combosList(o.combinations))}
+        ${panel('Analizar dependencia entre mercados', builder())}
       </div>
     </div>`;
   drawChart(o);
@@ -165,9 +165,8 @@ function valueTable(v) {
 }
 
 function combosList(c) {
-  if (!c || !c.length) return '<div class="muted text-sm">Ninguna combinación supera el 45% de probabilidad conjunta.</div>';
-  return c.map((x) => `<div class="mb-3"><div class="text-sm font-medium">${HF.esc(x.label)}</div>
-    <div class="text-xs muted num">Conjunta ${HF.pct(x.joint, 1)} · producto ingenuo ${HF.pct(x.naiveProduct, 1)} · riesgo ${HF.esc(x.risk)} · cuota justa ${HF.n(x.fairOdds)}</div>${HF.pbar(x.joint)}</div>`).join('');
+  if (!c || !c.length) return '<div class="muted text-sm">No hay escenarios conjuntos guardados.</div>';
+  return '<div class="warn-box mb-3 text-sm">Estos escenarios son análisis del mismo encuentro, no boletos ni selecciones cuya aceptación haya sido verificada. No multipliques probabilidades individuales.</div>'+c.map(x=>`<div class="mb-3"><div class="text-sm font-medium">${HF.esc(x.label)}</div><div class="text-xs muted">Estimación histórica del modelo: ${HF.pct(x.joint,1)}. ${HF.esc(x.assumptions?.join(' ')||'Dependencia evaluada con la matriz de marcadores.')}</div></div>`).join('');
 }
 
 const LEG_OPTIONS = [
@@ -178,21 +177,22 @@ const LEG_OPTIONS = [
   ['CARDS|over|3.5', 'Más de 3.5 tarjetas'], ['CARDS|over|4.5', 'Más de 4.5 tarjetas'],
 ];
 function builder() {
-  return `<div class="space-y-2">${LEG_OPTIONS.map(([v, l]) => `<label class="flex items-center gap-2 text-sm"><input type="checkbox" class="leg" value="${v}"> ${l}</label>`).join('')}
+  return `<div class="space-y-2"><p class="text-xs muted">Selecciona mercados para examinar si se contradicen, se solapan o dependen de un mismo evento. Compatibilidad externa no comprobada.</p>${LEG_OPTIONS.map(([v, l]) => `<label class="flex items-center gap-2 text-sm"><input type="checkbox" class="leg" value="${v}"> ${l}</label>`).join('')}
     <div id="combo-out" class="text-sm pt-2"></div></div>`;
 }
 function bindBuilder() {
   const boxes = [...document.querySelectorAll('.leg')];
+  let revision=0;
   boxes.forEach((b) => { b.onchange = async () => {
+    const request=++revision;
     const legs = boxes.filter((x) => x.checked).map((x) => { const [market, selection, line] = x.value.split('|'); return { market, selection, line: Number(line) }; });
     const out = document.getElementById('combo-out');
     if (!legs.length) { out.innerHTML = ''; return; }
     try {
       const r = await HF.api('/combination', { method: 'POST', body: JSON.stringify({ matchId: data.match.id, legs }) });
-      out.innerHTML = r.available ? `<div class="font-semibold">Probabilidad conjunta: <span class="num">${HF.pct(r.joint, 1)}</span> · riesgo ${HF.esc(r.risk)}</div>
-        <div class="text-xs muted num">Individuales: ${r.individual.map((l) => HF.pct(l.probability, 1)).join(' × ')} = ${HF.pct(r.naiveProduct, 1)} si fueran independientes · cuota justa ${HF.n(r.fairOdds)}</div>
-        ${r.assumptions.length ? `<div class="text-xs muted">${HF.esc(r.assumptions.join(' '))}</div>` : ''}` : `<div class="ko">${HF.esc(r.reason)}</div>`;
-    } catch (e) { out.textContent = e.message; }
+      if(request!==revision)return;
+      out.innerHTML=HF.dependencyReport(r);
+    } catch(e){if(request===revision)out.textContent=e?.message||'No se pudo analizar la dependencia';}
   }; });
 }
 
