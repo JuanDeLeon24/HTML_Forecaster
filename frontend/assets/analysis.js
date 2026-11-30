@@ -174,7 +174,8 @@ function combosList(c) {
     return `<div class="mb-3"><div class="text-sm font-medium">${HF.esc(x.label)}</div>
     <div class="text-xs muted num">Conjunta ${HF.pct(x.joint, 1)} · producto ingenuo ${HF.pct(x.naiveProduct, 1)} · riesgo ${HF.esc(x.risk)} · cuota justa ${HF.n(x.fairOdds)}</div>
     <div class="text-xs ${riskLevel === 'high' ? 'text-red-600' : riskLevel === 'medium' ? 'text-yellow-600' : 'text-green-600'}">${riskIcon} ${riskText}</div>
-    ${issuesHtml}${HF.pbar(x.joint)}</div>`).join('');
+    ${issuesHtml}${HF.pbar(x.joint)}</div>`
+  }).join('');
 }
 
 const LEG_OPTIONS = [
