@@ -9,6 +9,7 @@ let seq = 0;
 function start(kind, fn) {
   const running = [...jobs.values()].find((j) => j.kind === kind && j.status === 'running');
   if (running) return { job: running, alreadyRunning: true };
+  for(const [id,j] of jobs){if(j.status!=='running'&&jobs.size>=100)jobs.delete(id);}
   const job = { id: ++seq, kind, status: 'running', startedAt: Date.now(), progress: null, result: null, error: null };
   jobs.set(job.id, job);
   Promise.resolve()

@@ -38,7 +38,7 @@ async function runBootstrap({ provider, repos, competitions = null, seasons = co
             // El histórico solo aporta partidos terminados; los programados ya los trae
             // la recolección diaria y guardarlos aquí duplicaría la misma fecha con otro ID.
             if (m.status !== 'finished' || m.homeGoals === null || m.awayGoals === null) { summary.skipped += 1; continue; }
-            if (repos.upsertMatch(m)) summary.saved += 1; else summary.rejected += 1;
+            if (repos.upsertMatch(m)) { summary.saved += 1; if(m.historicalOnly&&repos.saveHistoricalOdds)repos.saveHistoricalOdds(m.id,m.odds); } else summary.rejected += 1;
           }
         };
         if (repos.tx) repos.tx(save); else save();

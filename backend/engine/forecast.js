@@ -149,7 +149,7 @@ function forecastMatch(match, { repos, ratings, params, health = {} }) {
   const home = buildTeamProfile(match.home_team_id, repos.teamHistory(match.home_team_id, ref, 50), 'home', baseline, ref, params, xgBase);
   const away = buildTeamProfile(match.away_team_id, repos.teamHistory(match.away_team_id, ref, 50), 'away', baseline, ref, params, xgBase);
   const h2h = summarizeH2H(repos.h2hHistory(match.home_team_id, match.away_team_id, ref, 20), match.home_team_id, match.away_team_id);
-  const oddsRows = repos.oddsFor(match.id);
+  const oddsRows = repos.oddsFor(match.id).filter(o=>Number.isFinite(o.fetched_at)&&o.fetched_at<ref);
   const quality = assessQuality({ home, away, h2h, baseline, refTime: ref, oddsCount: oddsRows.length }, params);
   const sh = match.season_id ? repos.standingFor(match.tournament_id, match.season_id, match.home_team_id) : null;
   const sa = match.season_id ? repos.standingFor(match.tournament_id, match.season_id, match.away_team_id) : null;
@@ -175,7 +175,7 @@ function forecastMatch(match, { repos, ratings, params, health = {} }) {
   const core = computeCore(ctx);
 
   // Matriz final coherente con el ensamble
-  const matrix = rescaleMatrix(core.dcMatrix, core.final1X2);
+  let matrix = rescaleMatrix(core.dcMatrix, core.final1X2);
   const goals = marketsFromMatrix(matrix);
   const corners = cornersForecast(home, away, h2h);
   const cards = cardsForecast(home, away, h2h);
@@ -189,8 +189,12 @@ function forecastMatch(match, { repos, ratings, params, health = {} }) {
   const c1 = { 1: calibrate(params, '1X2', raw['1X2'][1]), X: calibrate(params, '1X2', raw['1X2'].X), 2: calibrate(params, '1X2', raw['1X2'][2]) };
   const s1 = c1[1] + c1.X + c1[2];
   const p1X2 = { 1: c1[1] / s1, X: c1.X / s1, 2: c1[2] / s1 };
-  const over = Object.fromEntries(Object.entries(raw.OU.over).map(([l, p]) => [l, calibrate(params, 'OU', p)]));
-  const bttsYes = calibrate(params, 'BTTS', raw.BTTS.yes);
+  // Calibrate 1X2 by reweighting the joint matrix. Independent OU/BTTS calibration
+  // is not deployed until a joint calibration is available; marginals must agree with combinations.
+  matrix=rescaleMatrix(matrix,p1X2);
+  const coherent=marketsFromMatrix(matrix);
+  const over=coherent.over;
+  const bttsYes=coherent.btts;
   const cOver = raw.CORNERS ? Object.fromEntries(Object.entries(raw.CORNERS).map(([l, p]) => [l, calibrate(params, 'CORNERS', p)])) : null;
   const kOver = raw.CARDS ? Object.fromEntries(Object.entries(raw.CARDS).map(([l, p]) => [l, calibrate(params, 'CARDS', p)])) : null;
 
@@ -199,11 +203,11 @@ function forecastMatch(match, { repos, ratings, params, health = {} }) {
     DC: { '1X': p1X2[1] + p1X2.X, X2: p1X2.X + p1X2[2], 12: p1X2[1] + p1X2[2] },
     OU: { over },
     BTTS: { yes: bttsYes, no: 1 - bttsYes },
-    TEAM_OU: goals.teamOver,
+    TEAM_OU: coherent.teamOver,
     CORNERS: cOver ? { over: cOver, expected: corners.expected } : null,
     CARDS: kOver ? { over: kOver, expected: cards.expected } : null,
   };
-  const calibratedMarkets = Object.keys(params.calibration || {});
+  const calibratedMarkets = Object.keys(params.calibration || {}).filter(m=>!['OU','BTTS'].includes(m));
 
   // --- Comparador de modelos
   const modelRows = [
@@ -245,8 +249,8 @@ function forecastMatch(match, { repos, ratings, params, health = {} }) {
     lambdas: roundDeep(core.lambdas),
     xgLambdas: core.xgLambdas ? roundDeep(core.xgLambdas) : null,
     bivariateLambda3: round(core.biv.lambda3, 3),
-    expectedGoals: roundDeep(goals.expectedGoals),
-    topScores: goals.topScores.map((s) => ({ ...s, p: round(s.p, 4) })),
+    expectedGoals: roundDeep(coherent.expectedGoals),
+    topScores: coherent.topScores.map((s) => ({ ...s, p: round(s.p, 4) })),
     scoreMatrix: matrix.map((r) => r.map((p) => round(p, 6))),
     elo: eh && ea && core.elo ? { home: roundDeep(eh), away: roundDeep(ea) } : null,
     corners: roundDeep(corners),
@@ -407,13 +411,14 @@ function runForecasts(fromSec, toSec, { repos, now = Math.floor(Date.now() / 100
   const summary = { total: matches.length, forecasted: 0, insufficient: 0, invalid: 0, skippedStarted: 0, errors: 0 };
   const snap = new Set();
   for (const m of matches) {
-    if (!includeStarted && (m.status !== 'notstarted' || m.start_time <= now)) { summary.skippedStarted += 1; continue; }
+    if (m.status !== 'notstarted' || m.start_time <= now) { summary.skippedStarted += 1; continue; }
     try {
-      const r = forecastMatch(m, { repos, ratings, params, health });
+      const matchParams=getModelParams(repos,m.tournament_id);
+      const r = forecastMatch(m, { repos, ratings, params:matchParams, health });
       if (r.status === 'invalid') { summary.invalid += 1; continue; }
       repos.saveForecast({
         matchId: m.id, modelVersion: config.model.version,
-        params: { ensemble: r.output.models?.ensembleWeights ?? params.ensemble, rho: params.dixonColesRho, weightedFactors: params.weightedFactors, learned: params.learned, calibration: Object.keys(params.calibration || {}) },
+        params: { ensemble: r.output.models?.ensembleWeights ?? matchParams.ensemble, rho: matchParams.dixonColesRho, weightedFactors: matchParams.weightedFactors, learned: matchParams.learned, calibration: Object.keys(matchParams.calibration || {}) },
         inputs: r.inputs, output: r.output, quality: r.quality, modelPredictions: r.modelPredictions, valueBets: r.valueBets,
       }, r.predictions);
       for (const t of [m.home_team_id, m.away_team_id]) {
@@ -436,38 +441,37 @@ function runForecasts(fromSec, toSec, { repos, now = Math.floor(Date.now() / 100
 }
 
 /**
- * Calcula intervalo de confianza al 95% (CI95) a partir de las probabilidades de los submodelos.
- * Usa distribución t de Student para muestras pequeñas (<30) y normal para muestras grandes.
- * Devuelve { mean, stdDev, ci95: [low, high], ci95Width, bootstrapError, n }
+ * Descriptive model dispersion: mean ± one sample standard deviation.
+ * Legacy field names retained for compatibility; this is NOT a statistical CI95.
  */
 function ci95(probs) {
   const ps = probs.filter((p) => Number.isFinite(p) && p >= 0 && p <= 1);
   const n = ps.length;
   if (n === 0) return { mean: null, stdDev: null, ci95: [null, null], ci95Width: null, bootstrapError: null, n: 0 };
   const mean = ps.reduce((a, b) => a + b, 0) / n;
-  if (n === 1) return { mean, stdDev: 0, ci95: [mean, mean], ci95Width: 0, bootstrapError: 0, n: 1 };
+  if (n === 1) return { mean, stdDev: null, ci95: [null,null], ci95Width: null, bootstrapError: null, n: 1, kind:'model_dispersion_not_ci' };
   const variance = ps.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1);
   const stdDev = Math.sqrt(variance);
   const se = stdDev / Math.sqrt(n);
   // Valor t para 95% CI con n-1 grados de libertad (aproximación)
-  const t95 = n <= 30 ? 2.262 : 1.96; // t(0.025, df=9) ≈ 2.262; normal ≈ 1.96
-  const margin = t95 * se;
+  const t95 = 1; // descriptive ± one sample SD; not a confidence interval // t(0.025, df=9) ≈ 2.262; normal ≈ 1.96
+  const margin = t95 * stdDev;
   return {
     mean: round(mean, 6),
     stdDev: round(stdDev, 6),
     ci95: [round(Math.max(0, mean - margin), 6), round(Math.min(1, mean + margin), 6)],
-    ci95Width: round(margin * 2, 6),
-    bootstrapError: round(se, 6),
+    ci95Width: round(Math.min(1,mean+margin)-Math.max(0,mean-margin), 6),
+    bootstrapError: null, kind:'model_dispersion_not_ci',
     n,
   };
 }
 
-/** Nivel de confianza basado en el ancho del CI95. */
+/** Categoría descriptiva de dispersión, no nivel de confianza estadístico. */
 function ci95Level(width) {
   if (width === null || width === undefined) return 'unknown';
-  if (width <= 0.08) return 'high';      // ±4% o menos
-  if (width <= 0.16) return 'medium';    // ±8% o menos
-  return 'low';                          // más de ±8%
+  if (width <= 0.08) return 'low_dispersion';      // ±4% o menos
+  if (width <= 0.16) return 'medium_dispersion';    // ±8% o menos
+  return 'high_dispersion';              // descriptive spread, not calibrated confidence
 }
 
 module.exports = { forecastMatch, runForecasts, rescaleMatrix, flattenPredictions, computeCore, marketHealth, ci95, ci95Level };

@@ -13,9 +13,10 @@ async function collectTeamHistory(teamId, { provider, repos, depth = config.coll
 }
 
 /** Descarga estadísticas de partidos terminados que aún no estén en la base (cache permanente). */
-async function collectStats(matches, { provider, repos }) {
+async function collectStats(matches, { provider, repos, canSpend = () => true }) {
   let fetched = 0;
   for (const m of matches) {
+    if (!canSpend()) break;
     if (m.status !== 'finished' || repos.hasStats(m.id)) continue;
     try {
       const stats = await provider.getMatchStats(m.id);
@@ -30,12 +31,12 @@ async function collectStats(matches, { provider, repos }) {
   return fetched;
 }
 
-async function collectH2H(match, { provider, repos, statsDepth = config.collection.h2hStatsDepth }) {
+async function collectH2H(match, { provider, repos, statsDepth = config.collection.h2hStatsDepth, canSpend = () => true }) {
   const h2h = (await provider.getH2H(match)).filter((m) => m.status === 'finished' && m.homeGoals !== null);
   h2h.sort((a, b) => b.startTime - a.startTime);
   const saved = h2h.filter((m) => repos.upsertMatch(m));
   repos.linkH2H(match.id, saved.map((m) => m.id));
-  await collectStats(saved.slice(0, statsDepth), { provider, repos });
+  await collectStats(saved.slice(0, statsDepth), { provider, repos, canSpend });
   return saved.length;
 }
 

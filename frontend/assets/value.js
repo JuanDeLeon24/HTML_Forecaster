@@ -10,17 +10,17 @@ HF.pages.value = (root) => {
   </section>
   <section class="panel"><div class="panel-h"><h2>Recomendadas</h2><span class="text-xs muted" id="meta"></span></div><div class="scroll-x" id="acc"></div></section>
   <section class="panel"><div class="panel-h"><h2>Descartadas automáticamente</h2></div><div class="scroll-x" id="disc"></div></section>
-  <p class="text-xs muted">Edge = P(modelo) − P(implícita sin margen) · EV = P × cuota − 1 · Kelly = (b·p − q)/b · Stake = banca × Kelly fraccional (con tope por apuesta). Descartes: EV no positivo, edge bajo, confianza &lt; mínimo, mercado mal calibrado históricamente o margen de la casa alto (poca liquidez). El valor depende de que el modelo esté bien calibrado: revisa «Calibración y backtesting».</p>`;
+  <p class="text-xs muted">Edge = P(modelo) − P(implícita sin margen) · EV = P × cuota − 1 · Kelly = (b·p − q)/b · Stake = banca × Kelly fraccional (con tope por apuesta). Descartes: EV no positivo, edge bajo, confianza &lt; mínimo, mercado mal calibrado históricamente o margen de la casa alto. El valor depende de que el modelo esté bien calibrado: revisa «Calibración y backtesting».</p>`;
 
-  const table = (rows, accepted) => (rows.length ? `<table class="t"><thead><tr><th>Partido</th><th>Selección</th><th>Prob.</th><th>CI95</th><th>Implícita</th><th>Cuota</th><th>Edge</th><th>EV</th><th>Kelly</th><th>Stake</th><th>Confianza</th><th>CLV</th>${accepted ? '<th>Resultado</th>' : '<th>Motivo</th>'}</tr></thead><tbody>
+  const table = (rows, accepted) => (rows.length ? `<table class="t"><thead><tr><th>Partido</th><th>Selección</th><th>Prob.</th><th>Dispersión</th><th>Implícita</th><th>Cuota</th><th>Edge</th><th>EV</th><th>Kelly</th><th>Stake</th><th>Confianza</th><th>CLV</th>${accepted ? '<th>Resultado</th>' : '<th>Motivo</th>'}</tr></thead><tbody>
     ${rows.map((v) => {
       const ci = v.ci95;
-      const ciText = ci && ci.ci95 && ci.ci95[0] !== null
+      const ciText = ci?.kind === 'model_dispersion_not_ci' && ci.ci95 && ci.ci95[0] !== null
         ? `${Math.round(ci.ci95[0] * 100)}%–${Math.round(ci.ci95[1] * 100)}%`
         : '—';
       const ciLevel = v.ci95Level || '—';
       const ciClass = ciLevel === 'high' ? 'ok' : ciLevel === 'medium' ? '' : 'ko';
-      const clv = v.clv !== null ? `${v.clv > 0 ? '+' : ''}${(v.clv * 100).toFixed(1)}%` : '—';
+      const clv = Number.isFinite(v.clv) ? `${v.clv > 0 ? '+' : ''}${(v.clv * 100).toFixed(1)}%` : '—';
       const clvClass = v.clv !== null && v.clv > 0 ? 'ok' : v.clv !== null && v.clv < 0 ? 'ko' : '';
       return `<tr><td><a href="${HF.link('analysis', { id: v.match_id })}">${HF.esc(v.match)}</a><div class="text-xs muted">${HF.esc(v.tournament_name || '')} · ${HF.time(v.start_time)}</div></td>
         <td>${HF.esc(v.label)}</td><td class="num">${HF.pct(v.model_probability, 1)}</td><td class="num ${ciClass}" title="Std Dev: ${ci?.stdDev ? HF.pct(ci.stdDev) : '—'} · n=${ci?.n}">${ciText}</td>

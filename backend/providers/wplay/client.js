@@ -8,7 +8,7 @@
  * ⚠️ IMPORTANTE:
  *   - Tus credenciales NUNCA se guardan en este archivo ni se suben a GitHub.
  *   - Configúralas en C:\Users\sebas\OneDrive\Escritorio\HTML_Forecaster\.env
- *   - Wplay puede tener protecciones anti-bot; si falla, usa el login manual.
+ *   - Wplay puede tener protección anti-bot; si falla, usa el login manual.
  *
  * IDs de evento conocidos (ejemplo): 34122057 = Toulouse vs Rennes
  * Para encontrar más IDs, abre la URL del partido en Wplay y copia el número de la ruta.
@@ -160,7 +160,6 @@ class WplayProvider extends BaseProvider {
   }
 
   async getScheduledMatches(date) {
-    // Wplay se usa principalmente para cuotas en vivo de eventos específicos
     await this.ensureLogin();
     const matches = [];
     for (const eventId of this.liveEventIds) {

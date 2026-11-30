@@ -30,7 +30,12 @@ function forecast(date, opts = {}) {
   return runForecasts(from, to, { repos: getRepos(), ...opts });
 }
 
-async function settle() { return settlePending({ provider: getProvider(), repos: getRepos() }); }
+async function settle() {
+  const provider=getProvider(), repos=getRepos();
+  const result=await settlePending({provider,repos});
+  const live=await require('./collectors/live').settlePendingLive({provider,repos});
+  return {...result,live};
+}
 
 function learn() { return learnAll(getRepos()); }
 

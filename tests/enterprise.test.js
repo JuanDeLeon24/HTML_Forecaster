@@ -153,5 +153,5 @@ test('apuestas de valor: EV, Kelly fraccional, stake y descartes automáticos', 
   assert.match(low.discardReason, /confianza/);
   const bad = evaluateValue({ leg: { market: '1X2', selection: '1', line: 0 }, probability: 0.55, odds: 2.2, implied: 0.45, impliedNoVig: 0.44, overround: 0.15, confidence: 80, health: { n: 300, ece: 0.1, brierSkill: -0.1 }, params });
   assert.match(bad.discardReason, /mal calibrado/);
-  assert.match(bad.discardReason, /liquidez/);
+  assert.match(bad.discardReason, /margen de la casa/);
 });

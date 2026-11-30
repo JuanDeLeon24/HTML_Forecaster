@@ -19,8 +19,8 @@ function resultFromDb(repos, matchId) {
     match: m, stats: s,
     result: {
       homeGoals: m.home_goals, awayGoals: m.away_goals,
-      corners: has && s.home_corners !== null ? s.home_corners + s.away_corners : null,
-      cards: has && s.home_yellow !== null ? s.home_yellow + s.away_yellow + (s.home_red ?? 0) + (s.away_red ?? 0) : null,
+      corners: has && Number.isInteger(s.home_corners) && Number.isInteger(s.away_corners) ? s.home_corners + s.away_corners : null,
+      cards: has && [s.home_yellow,s.away_yellow,s.home_red,s.away_red].every(Number.isInteger) ? s.home_yellow + s.away_yellow + s.home_red + s.away_red : null,
     },
   };
 }
