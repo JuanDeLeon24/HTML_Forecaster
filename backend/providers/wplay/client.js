@@ -71,8 +71,8 @@ class WplayProvider extends BaseProvider {
     super();
     this.baseUrl = baseUrl;
     this.loginUrl = loginUrl;
-    this.email = email;
-    this.password = password;
+    this.email = email ?? config.wplay.email;
+    this.password = password ?? config.wplay.password;
     this.liveEventIds = liveEventIds;
     this.http = http ?? new WplayHttpClient();
     this._loginPromise = null;

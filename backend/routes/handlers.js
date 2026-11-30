@@ -85,9 +85,10 @@ const routes = [
 
   ['GET', '/forecasts/:matchId', ({ params }) => {
     const repos = services.getRepos();
-    const match = repos.getMatch(params.matchId);
+    const matchId = params.matchId;
+    const match = repos.getMatch(matchId);
     if (!match) throw new ApiError(404, 'Partido no encontrado');
-    const f = repos.latestForecast(params.matchId);
+    const f = repos.latestForecast(matchId);
     const predictions = f ? repos.predictionsForForecast(f.id).map((p) => ({ ...p, label: label(p, { home: match.home_name, away: match.away_name }) })) : [];
     return { match, forecast: f, predictions, odds: repos.oddsFor(match.id), incidents: repos.incidentsFor(match.id), stats: repos.statsFor(match.id), modelPredictions: f && repos.modelPredictionsFor ? repos.modelPredictionsFor(f.id) : [] };
   }],
@@ -144,6 +145,122 @@ const routes = [
       }),
       tournaments: repos.tournamentsList(),
     };
+  }],
+
+  /** Todas las predicciones (abiertas y cerradas) con su estado claro para trazabilidad y exportación. */
+  ['GET', '/predictions', ({ query }) => {
+    const repos = services.getRepos();
+    const from = fromOf(query.from);
+    const to = toOf(query.to);
+    const market = query.market || undefined;
+    const tournamentId = query.tournament || undefined;
+    const teamId = query.team || undefined;
+
+    // Predicciones liquidadas (ya tienen resultado)
+    const settled = repos.settledPredictions({ from, to, market, tournamentId, teamId, onlyPicks: query.onlyPicks === '1' });
+    // Partidos abiertos con predicciones pendientes
+    const openMatches = repos.openPredictionMatches(to ? to : 2 ** 31);
+    const openMatchIds = new Set(openMatches.map((m) => m.id));
+
+    // Para cada partido abierto, obtener sus predicciones pendientes
+    const openPredictions = [];
+    for (const m of openMatches) {
+      const preds = repos.openPredictionsFor(m.id);
+      for (const p of preds) {
+        if (query.market && p.market !== query.market) continue;
+        openPredictions.push({
+          forecastId: p.forecast_id,
+          matchId: m.id,
+          startTime: m.start_time,
+          status: m.status,
+          tournament: m.tournament_name,
+          match: `${m.home_name} vs ${m.away_name}`,
+          score: null,
+          market: p.market,
+          selection: p.selection,
+          line: p.line,
+          probability: p.probability,
+          outcome: null,
+          outcomeLabel: 'pendiente',
+          void: p.void,
+          createdAt: p.created_at,
+        });
+      }
+    }
+
+    // Mapear predicciones liquidadas con estado claro
+    const settledList = settled.map((p) => {
+      const outcomeLabel = p.outcome === 1 ? 'acertada' : p.outcome === 0 ? 'fallada' : 'anulada';
+      return {
+        forecastId: p.forecast_id,
+        matchId: p.match_id,
+        startTime: p.start_time,
+        status: 'finished',
+        tournament: p.tournament_name,
+        match: p.match_id, // se completa abajo si hay match info
+        score: null,
+        market: p.market,
+        selection: p.selection,
+        line: p.line,
+        probability: p.probability,
+        outcome: p.outcome,
+        outcomeLabel,
+        void: p.void,
+        createdAt: p.created_at,
+        settledAt: p.settled_at,
+      };
+    });
+
+    // Para obtener nombres de equipos y scores de los partidos liquidad
+    const allMatchIds = new Set([...settled.map((s) => s.match_id), ...openPredictions.map((p) => p.matchId)]);
+    const matchInfo = {};
+    for (const mid of allMatchIds) {
+      const m = repos.getMatch(mid);
+      if (m) {
+        matchInfo[mid] = {
+          match: `${m.home_name} vs ${m.away_name}`,
+          score: m.home_goals !== null && m.away_goals !== null ? `${m.home_goals}-${m.away_goals}` : null,
+          startTime: m.start_time,
+          tournament: m.tournament_name,
+        };
+      }
+    }
+
+    const all = [...settledList, ...openPredictions].map((p) => {
+      const info = matchInfo[p.match_id || p.matchId] || {};
+      return {
+        forecastId: p.forecast_id,
+        matchId: p.match_id || p.matchId,
+        startTime: info.startTime || p.start_time || p.startTime,
+        status: info.status || p.status,
+        tournament: info.tournament || p.tournament,
+        match: info.match || p.match,
+        score: info.score || p.score,
+        market: p.market,
+        selection: p.selection,
+        line: p.line,
+        probability: p.probability,
+        outcome: p.outcome,
+        outcomeLabel: p.outcomeLabel || (p.outcome === 1 ? 'acertada' : p.outcome === 0 ? 'fallada' : 'pendiente'),
+        void: p.void,
+        createdAt: p.createdAt,
+        settledAt: p.settledAt,
+      };
+    });
+
+    // Ordenar por fecha de creación descendente
+    all.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+    const stats = {
+      total: all.length,
+      pendientes: all.filter((p) => p.outcome === null).length,
+      acertadas: all.filter((p) => p.outcome === 1).length,
+      falladas: all.filter((p) => p.outcome === 0).length,
+      anuladas: all.filter((p) => p.void === 1).length,
+    };
+    stats.precision = stats.acertadas + stats.falladas > 0 ? (stats.acertadas / (stats.acertadas + stats.falladas)) * 100 : null;
+
+    return { predictions: all, stats, counts: repos.counts() };
   }],
 
   ['GET', '/backtesting', () => {
@@ -300,8 +417,56 @@ const routes = [
       rows = [line(['fecha', 'partido', 'mercado', 'seleccion', 'linea', 'cuota', 'prob_modelo', 'prob_implicita', 'edge', 'ev', 'stake', 'confianza', 'aceptada', 'motivo', 'resultado', 'beneficio'])];
       for (const v of repos.valueBetsBetween(0, 2 ** 31)) rows.push(line([new Date(v.start_time * 1000).toISOString(), `${v.home_name} vs ${v.away_name}`, v.market, v.selection, v.line, v.odds, v.model_probability, v.bookmaker_probability, v.edge_percent, v.expected_value, v.stake, v.confidence_score, v.accepted, v.discard_reason, v.outcome, v.profit]));
     } else {
-      rows = [line(['prediccion', 'pronostico', 'partido', 'fecha', 'mercado', 'seleccion', 'linea', 'probabilidad', 'prob_cruda', 'confianza', 'cuota', 'pick', 'resultado'])];
-      for (const r of repos.settledPredictions({})) rows.push(line([r.id, r.forecast_id, r.match_id, new Date(r.start_time * 1000).toISOString(), r.market, r.selection, r.line, r.probability, r.raw_probability, r.confidence_score, r.odds, r.is_pick, r.outcome]));
+      // TODAS las predicciones: abiertas + liquidadas, con estado claro
+      const from = fromOf(query.from);
+      const to = toOf(query.to);
+      const market = query.market || undefined;
+      const tournamentId = query.tournament || undefined;
+      const teamId = query.team || undefined;
+
+      const settled = repos.settledPredictions({ from, to, market, tournamentId, teamId });
+      const openMatches = repos.openPredictionMatches(to ? to : 2 ** 31);
+      const openPreds = [];
+      for (const m of openMatches) {
+        const preds = repos.openPredictionsFor(m.id);
+        for (const p of preds) {
+          if (market && p.market !== market) continue;
+          openPreds.push({ ...p, matchId: m.id, startTime: m.start_time, home_name: m.home_name, away_name: m.away_name, tournament_name: m.tournament_name });
+        }
+      }
+
+      const allMatchIds = new Set([...settled.map((s) => s.match_id || s.match_id), ...openPreds.map((p) => p.matchId)]);
+      const matchInfo = {};
+      for (const mid of allMatchIds) {
+        if (!mid) continue;
+        const m = repos.getMatch(mid);
+        if (m) matchInfo[mid] = { match: `${m.home_name} vs ${m.away_name}`, score: m.home_goals !== null && m.away_goals !== null ? `${m.home_goals}-${m.away_goals}` : null, tournament: m.tournament_name };
+      }
+
+      const all = [...settled, ...openPreds].map((p) => {
+        const mid = p.match_id || p.matchId;
+        const startTime = p.start_time || p.startTime;
+        const info = matchInfo[mid] || {};
+        const outcomeLabel = p.outcome === 1 ? 'ACERTADA' : p.outcome === 0 ? 'FALLADA' : p.void === 1 ? 'ANULADA' : 'PENDIENTE';
+        return [
+          new Date(startTime * 1000).toISOString(),
+          info.match || `${p.home_name || ''} vs ${p.away_name || ''}`,
+          p.tournament_name || info.tournament || '',
+          p.market,
+          p.selection,
+          p.line,
+          p.probability,
+          p.raw_probability || p.probability,
+          p.confidence_score,
+          p.odds,
+          p.is_pick ? 'SI' : 'NO',
+          outcomeLabel,
+          p.outcome === null ? '' : (p.outcome === 1 ? 'ACIERTO' : p.outcome === 0 ? 'FALLO' : 'ANULADA'),
+        ];
+      }).sort((a, b) => new Date(b[0]) - new Date(a[0]));
+
+      rows = [line(['fecha', 'partido', 'torneo', 'mercado', 'seleccion', 'linea', 'probabilidad', 'prob_cruda', 'confianza', 'cuota', 'pick', 'estado', 'resultado'])];
+      for (const r of all) rows.push(line(r));
     }
     return { type: query.type || 'predictions', filename: `html_forecaster_${query.type || 'predicciones'}.csv`, csv: rows.join('\n') };
   }],

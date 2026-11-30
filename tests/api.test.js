@@ -48,7 +48,7 @@ test('integración API: recolectar → pronosticar → consultar todos los endpo
   assert.equal(live.status, 200);
   assert.equal(live.body.count, 0, 'ningún partido en juego');
   const csv = (await dispatch('GET', '/export', { type: 'predictions' })).body;
-  assert.match(csv.csv, /^prediccion,pronostico/);
+  assert.match(csv.csv, /^fecha,partido,torneo/);
   assert.match((await dispatch('GET', '/export', { type: 'value' })).body.csv, /^fecha,partido/);
   const health2 = (await dispatch('GET', '/health')).body;
   assert.equal(typeof health2.needsBootstrap, 'boolean');
