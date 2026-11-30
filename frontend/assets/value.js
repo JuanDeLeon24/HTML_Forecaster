@@ -29,7 +29,7 @@ HF.pages.value = (root) => {
         <td class="num ${v.expected_value > 0 ? 'ok' : 'ko'}">${v.expected_value > 0 ? '+' : ''}${HF.pct(v.expected_value, 1)}</td>
         <td class="num">${HF.pct(v.kelly_fraction, 1)}</td><td class="num">${accepted ? HF.n(v.stake) : '—'}</td><td class="num">${Math.round(v.confidence_score)}</td>
         <td class="num ${clvClass}">${clv}</td>
-        ${accepted ? `<td>${v.outcome === null ? '<span class="muted">pendiente</span>' : `${HF.outcome(v.outcome)} <span class="num">${v.profit >= 0 ? '+' : ''}${HF.n(v.profit)}</span>`}</td>` : `<td class="text-xs muted">${HF.esc(v.discard_reason || '')}</td>`}</tr>`).join('')}
+        ${accepted ? `<td>${v.outcome === null ? '<span class="muted">pendiente</span>' : `${HF.outcome(v.outcome)} <span class="num">${v.profit >= 0 ? '+' : ''}${HF.n(v.profit)}</span>`}</td>` : `<td class="text-xs muted">${HF.esc(v.discard_reason || '')}</td>`}</tr>`; }).join('')}
     </tbody></table>` : `<div class="empty">${accepted ? 'Ninguna selección supera los filtros de valor para esta fecha.' : 'Sin cuotas registradas para esta fecha.'}</div>`);
 
   async function load() {

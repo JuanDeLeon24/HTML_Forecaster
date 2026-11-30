@@ -52,13 +52,8 @@ async function main() {
   const chartJs = read(r('node_modules/chart.js/dist/chart.umd.js'));
   const pageJs = ['common.js', 'index.js', 'analysis.js', 'stats.js', 'history.js', 'value.js'].map((f) => read(r('frontend/assets', f))).join('\n;\n')
     + '\n;\n' + read(r('standalone/settings.js'));
-  // Minificación simple y robusta: eliminar comentarios de línea y espacios excesivos
-  const pageJsMin = pageJs
-    .replace(/\/\*[\s\S]*?\*\//g, '') // comentarios de bloque
-    .replace(/\/\/[^\n]*/g, '')      // comentarios de línea
-    .replace(/[ \t]+$/gm, '')        // espacios al final de línea
-    .replace(/\n{3,}/g, '\n\n')      // múltiples líneas en blanco
-    .trim();
+  // Preserve JS syntax (including URLs, regexes and template literals); regex comment stripping is unsafe.
+  const pageJsMin=(await esbuild.transform(pageJs,{loader:'js',target:'es2020',minifyWhitespace:true,legalComments:'none'})).code;
   const appCss = read(r('frontend/assets/app.css'));
   const collector = (await esbuild.transform(read(r('standalone/bookmarklet.src.js')), { minify: true, target: 'es2020' })).code.trim();
   if (!collector.includes('__CFG__')) throw new Error('El recolector minificado perdió el marcador __CFG__');
