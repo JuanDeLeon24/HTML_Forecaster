@@ -42,17 +42,15 @@ async function runDailyCollection(date, { provider, repos, onProgress = () => {}
     let done = 0;
     const tick = (label) => onProgress({ done: ++done, total, label });
 
-    const histories=new Map(),cold=new Set(teamIds.filter(id=>repos.teamHistory(id,now,minSample).length<minSample));
+    const histories=new Map();
     // First obtain goal history for both sides before optional expensive stats.
     for (const teamId of teamIds) {
       try {
         const cached = repos.teamHistory(teamId, now, options.historyDepth ?? config.collection.historyDepth);
         const last=cached[0];
         const fresh = cached.length>=minSample && last && now - last.start_time <= maxAge;
-        // A sufficiently populated history is preferable to consuming all quota on refreshing existing teams.
-        const adequate=cached.length>=minSample;
         let finished;
-        if (fresh || adequate && cold.size>0 || !canSpend()) {
+        if (fresh || !canSpend()) {
           // Ya hay resultados recientes en la base: no gastamos cupo en repetirlos.
           finished = cached;
           if(!fresh)summary.historyDeferred++;
@@ -67,7 +65,6 @@ async function runDailyCollection(date, { provider, repos, onProgress = () => {}
         summary.errors.push({ teamId, error: err.message });
         log.warn('Fallo histórico de equipo', { teamId, err: err.message });
       }
-      cold.delete(teamId);
       tick(`equipo ${teamId}`);
     }
 
