@@ -530,6 +530,7 @@ function createRepositories(db) {
       nowSec(), status, requests ?? null, summary ? JSON.stringify(summary) : null, error ?? null, id);
   }
 
+  function readyTeamIds(beforeSec,minSample,maxAgeSec){return db.all(`SELECT team_id FROM (SELECT home_team_id team_id,start_time FROM matches WHERE status='finished' AND start_time<? UNION ALL SELECT away_team_id team_id,start_time FROM matches WHERE status='finished' AND start_time<?) GROUP BY team_id HAVING COUNT(*)>=? AND MAX(start_time)>=?`,beforeSec,beforeSec,minSample,beforeSec-maxAgeSec).map(r=>r.team_id);}
   function lastCollectionFor(date){return db.get("SELECT * FROM collection_runs WHERE kind='collect' AND target_date=? AND status='ok' ORDER BY id DESC LIMIT 1",date);}
 
   function lastRuns(limit = 10) { return db.all('SELECT * FROM collection_runs ORDER BY id DESC LIMIT ?', limit); }
@@ -548,7 +549,7 @@ function createRepositories(db) {
     openPredictionMatches, openPredictionsFor, predictionPage, settlePrediction, setPostAnalysis, settledPredictions, history,
     picksForForecasts, settledLambdas, settledForecastOutputs, saveModelPredictions, saveValueBets, openValueBets, settleValueBet, applyDailyExposure,
     valueBetsBetween, settledValueBets, modelPredictionsFor, saveEloSnapshot, recordTraining, recordCalibration, recordBacktest, trainingHistory,
-    latestCalibration, tournamentsList, teamsSearch, getParam, setParam, allParams, startRun, finishRun, lastRuns, lastCollectionFor, counts,
+    latestCalibration, tournamentsList, teamsSearch, getParam, setParam, allParams, startRun, finishRun, lastRuns, lastCollectionFor, readyTeamIds, counts,
     saveLiveBet, openLiveBets, openLiveBetsAll, settleLiveBet, liveBetsBetween, liveBetsForMatch, preKickoffForecast, saveLiveSnapshot, liveSnapshot, saveLiveQuote, getLiveBet, liveBetHistory, latestLiveSnapshot, liveEvaluationRows, liveTemporalRows, observeLiveFinal, observedOpenLiveBets, isObservedLiveBet,
   };
 }

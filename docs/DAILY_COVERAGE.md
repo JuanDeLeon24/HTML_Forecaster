@@ -1,0 +1,6 @@
+# Cobertura diaria y opciones por partido
+El catálogo conserva todos los encuentros válidos de la fuente para la fecha local. COVERAGE_MODE=all (predeterminado) enriquece todos los encuentros futuros, sujeto al presupuesto; selected restringe únicamente el enriquecimiento a los torneos configurados. MAX_MATCHES limita el enriquecimiento, no el catálogo. Se mantiene el bloqueo al mezclar proveedores sin reconciliación de identidades.
+
+Primero se recolectan históricos de goles, después estadísticas/H2H/cuotas. Se informa cobertura, insuficiencia y presupuesto. Los partidos iniciados conservan sus pronósticos originales; no se reconstruyen como pronósticos previos. El recolector del HTML exporta catálogos incluso si se agota el presupuesto de enriquecimiento; debe renovarse el marcador con los nuevos ajustes.
+
+La pestaña Todas las opciones y el detalle de cada partido exponen selecciones computables, filtro de probabilidad (65% inicial, ajustable hasta 0), cuota registrada si existe y confianza cuando fue calculada. No se cambia el pick principal ni la gestión de exposición virtual. No se considera una probabilidad elevada una señal de valor sin cuotas verificadas. Cobertura depende del proveedor, disponibilidad y cuota; no se garantiza todo el fútbol mundial.

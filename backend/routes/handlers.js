@@ -81,7 +81,7 @@ const routes = [
         } : null,
       };
     });
-    const run=repos.lastCollectionFor(date);let coverage=null;
+    const run=repos.lastCollectionFor?.(date);let coverage=null;
     try{coverage=JSON.parse(run?.summary_json||'null');}catch{}
     return { date, timezone: config.timezone, count: matches.length, matches, coverage, coverageMode:config.collection.coverageMode||'all', nearest: nearestDateWithMatches(repos, date) };
   }],

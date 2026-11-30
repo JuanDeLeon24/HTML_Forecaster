@@ -72,12 +72,14 @@
       for (const e of (await get(`/sport/football/scheduled-events/${d}`))?.events ?? []) scheduled.set(e.id, e);
     }
     const ofDay = [...scheduled.values()].filter((e) => localDate(e.startTimestamp) === date);
-    let matches=ofDay.filter(allowed).filter(e=>e.status?.type==='notstarted'&&e.startTimestamp>Date.now()/1000).sort((a,b)=>a.startTimestamp-b.startTimestamp);
+    const ready=new Set(CFG.readyTeamIds||[]);
+    let matches=ofDay.filter(allowed).filter(e=>e.status?.type==='notstarted'&&e.startTimestamp>Date.now()/1000).sort((a,b)=>{const missing=e=>[e.homeTeam.id,e.awayTeam.id].filter(id=>!ready.has(id)).length;return Number(missing(b)>0)-Number(missing(a)>0)||missing(a)-missing(b)||a.startTimestamp-b.startTimestamp;});
     if(CFG.maxMatches>0)matches=matches.slice(0,CFG.maxMatches);
     const budget=CFG.maxRequests||150;
     const histories=[];
+    for(let k=1;k<=Math.min(CFG.resultDays||7,7)&&n<budget;k++){try{await get(`/sport/football/scheduled-events/${shift(date,-k)}`);}catch{}}
     // 2) Histórico de cada equipo + estadísticas
-    const teams = [...new Set(matches.flatMap((e) => [e.homeTeam.id, e.awayTeam.id]))];
+    const teams = [...new Set(matches.flatMap((e) => [e.homeTeam.id, e.awayTeam.id]))].filter(id=>!ready.has(id));
     let i = 0;
     for (const id of teams) {
       if(n>=budget)break;

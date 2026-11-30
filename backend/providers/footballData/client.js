@@ -36,23 +36,17 @@ class FootballDataProvider extends BaseProvider {
   }
 
   async getScheduledMatches(date) {
-    const out = [];
-    const errors = [];
-    // football-data usa sus propios IDs de competición (no los de Sofascore)
-    for (const id of config.footballData.competitions) {
-      try {
-        const json = await this.get(`/competitions/${id}/matches?dateFrom=${date}&dateTo=${date}`);
-        out.push(...(json?.matches ?? []).map((m) => this._mapMatch(m)));
-      } catch (e) {
-        errors.push(`${id}: ${e.message}`);
-      }
+    // The general matches endpoint lists fixtures from competitions accessible to the account.
+    const {shiftDate}=require('../../lib/dates');
+    const from=shiftDate(date,-1),to=shiftDate(date,1);
+    try{
+      const json=await this.get(`/matches?dateFrom=${from}&dateTo=${to}`);
+      if(!Array.isArray(json?.matches))throw new Error('Respuesta sin lista de partidos');
+      return [...new Map(json.matches.map(m=>[m.id,this._mapMatch(m)])).values()];
+    }catch(e){
+      // Do not conceal an unavailable feed as an empty calendar.
+      throw new Error('Football-Data: jornada no disponible: '+e.message);
     }
-    // Si ninguna competición respondió, no es un día sin fútbol: es un fallo que debe
-    // activar el respaldo o mostrarse al usuario (429, 403, red...).
-    if (!out.length && errors.length) throw new Error(`Football-Data sin respuesta: ${errors[0]}`);
-    // dedup by id
-    const seen = new Set();
-    return out.filter((m) => (seen.has(m.id) ? false : (seen.add(m.id), true)));
   }
   async getTeamRecentMatches(teamId, limit) {
     const id = String(teamId).split(':').pop();

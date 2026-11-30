@@ -1,7 +1,7 @@
 /* Dashboard principal: partidos del día + rankings Top 10 + recolección. */
 HF.pages.index = (root) => {
 const $ = (id) => document.getElementById(id);
-const state = { date: HF.param('date') || HF.today(), matches: [], rankings: null, tab: 'confidence', suggestion: null, coverageMode:'all', minProbability:65 };
+const state = { date: HF.param('date') || HF.today(), matches: [], rankings: null, tab: 'opportunities', suggestion: null, coverageMode:'all', minProbability:65 };
 root.innerHTML = `
   <section class="flex flex-wrap items-end gap-3">
     <div>
@@ -63,6 +63,7 @@ async function load() {
   $('matches').innerHTML = '<div class="empty">Cargando…</div>';
   try {
     const [m, r, perf, health] = await Promise.all([HF.api(`/matches?date=${state.date}`), HF.api(`/rankings?date=${state.date}`), HF.api('/performance').catch(() => null), HF.api('/health').catch(() => null)]);
+    if(m.date!==state.date)return;
     state.matches = m.matches; state.coverage=m.coverage; state.rankings = r; state.perf = perf; state.suggestion = m.nearest || null;
     renderBootstrap(health); renderDateHint();renderCoverage();
     renderKpis(); renderTabs(); renderRanking(); renderMatches();
@@ -151,7 +152,7 @@ function renderTabs() {
 function renderRanking() {
   if(state.tab==='opportunities'){
     const rows=state.matches.filter(m=>m.forecast?.status==='ok').flatMap(m=>visibleOptions(m).map(o=>({...o,matchId:m.id,match:m.home+' vs '+m.away,tournament:m.tournament,status:m.status}))).sort((a,b)=>b.probability-a.probability);
-    HF.table($('rank-body'),{columns:['Partido','Mercado','Prob.','Confianza','Cuota observada'],rows:rows.map(o=>[HF.esc(o.match)+'<div class="text-xs muted">'+HF.esc(o.tournament||'')+'</div>',HF.esc(o.label),HF.pct(o.probability,1),o.confidenceScore==null?'—':String(o.confidenceScore),o.odds==null?'—':HF.n(o.odds)])});
+    HF.table($('rank-body'),{columns:['Partido','Mercado','Prob.','Confianza','Cuota registrada','Estado'],sortCol:2,rows:rows.map(o=>({text:[o.match,o.tournament,o.label,o.status].join(' '),sort:[o.match,o.label,o.probability,o.confidenceScore??-1,o.odds??-1,o.status],cells:[`<a href="${HF.link('analysis',{id:o.matchId})}">${HF.esc(o.match)}</a><div class="text-xs muted">${HF.esc(o.tournament||'')}</div>`,HF.esc(o.label),HF.pct(o.probability,1),o.confidenceScore==null?'—':String(o.confidenceScore),o.odds==null?'—':HF.n(o.odds),HF.esc(o.status)]}))});
     return;
   }
   const list = state.rankings?.[state.tab] || [];
@@ -222,12 +223,7 @@ async function collect() {
   }
   $('collect').disabled = false;
   await load();
-  // Si el día elegido no tenía partidos, mostrar el más cercano con datos en vez de una pantalla vacía.
-  if (!state.matches.length && state.suggestion) {
-    const s = state.suggestion;
-    $('job-label').textContent += ` No había partidos el ${HF.dateLabel(state.date)}; te muestro el ${HF.dateLabel(s.date)} (${s.count} partido${s.count === 1 ? '' : 's'}).`;
-    setDate(s.date);
-  }
+
 }
 
 $('date').onchange = (e) => setDate(e.target.value);

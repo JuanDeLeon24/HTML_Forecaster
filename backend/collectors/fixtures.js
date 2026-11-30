@@ -43,8 +43,10 @@ async function collectFixtures(date, { provider, repos, tournaments = null, cove
   const eligible=scoped.filter(m=>m.status==='notstarted'&&m.startTime>now);
   coverage.eligible=eligible.length;
   // Rotate the limited enrichment batch toward fixtures that still lack enough team history.
-  const needs=m=>[m.home.id,m.away.id].filter(id=>repos.teamHistory(id,now,5).length<5).length;
-  const ordered=eligible.map(m=>({m,needs:needs(m)})).sort((a,b)=>b.needs-a.needs||a.m.startTime-b.m.startTime).map(x=>x.m);
+  const minSample=config.model.minTeamSample;
+  const readiness=new Map();const ready=id=>{if(!readiness.has(id))readiness.set(id,repos.teamHistory(id,now,minSample).length>=minSample);return readiness.get(id);};
+  const needs=m=>[m.home.id,m.away.id].filter(id=>!ready(id)).length;
+  const ordered=eligible.map(m=>({m,needs:needs(m)})).sort((a,b)=>Number(b.needs>0)-Number(a.needs>0)||a.needs-b.needs||a.m.startTime-b.m.startTime).map(x=>x.m);
   const matches=maxMatches>0?ordered.slice(0,maxMatches):ordered;
   coverage.selected=matches.length;coverage.limited=eligible.length-matches.length;
   log.info('Cobertura de jornada '+date,coverage);
