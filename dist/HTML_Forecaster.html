@@ -399,302 +399,302 @@ table.dataTable tbody tr > * { box-shadow: none !important; }
   <section class="panel"><div class="panel-h"><h2>Registro</h2></div><div class="panel-b"><pre id="log" class="text-xs muted" style="white-space:pre-wrap;max-height:260px;overflow:auto"></pre></div></section>`;const showCounts=()=>HF.api("/health").then(h=>{const k=h.counts;$("counts").textContent=`${k.matches} partidos (${k.finished} terminados) \xB7 ${k.teams} equipos \xB7 ${k.stats} con estad\xEDsticas \xB7 ${k.forecasts} pron\xF3sticos \xB7 ${k.settled} predicciones liquidadas`;HF.refreshHealth()});const testUrl=()=>`${$("baseUrl").value.replace(/\/$/,"")}/sport/football/scheduled-events/${HF.today()}`;$("open").href=testUrl();$("baseUrl").oninput=()=>{$("open").href=testUrl()};$("test").onclick=async()=>{S.saveSettings({baseUrl:$("baseUrl").value.trim().replace(/\/$/,"")});$("test-out").textContent="Probando\u2026";const r=await S.testConnection();$("test-out").innerHTML=`<span class="${r.ok?"ok":"ko"}">${HF.esc(r.message)}</span>`};$("save").onclick=()=>{const num=id=>Math.max(0,parseInt($(id).value,10)||0);S.saveSettings({baseUrl:$("baseUrl").value.trim().replace(/\/$/,""),tournaments:$("tournaments").value.split(",").map(x=>parseInt(x.trim(),10)).filter(x=>Number.isFinite(x)),coverageMode:$("coverageMode").value,collectorBudget:Math.max(20,Math.min(500,num("collectorBudget"))),maxMatches:num("maxMatches"),historyDepth:Math.min(50,Math.max(5,num("historyDepth"))),statsDepth:Math.min(30,num("statsDepth")),intervalMs:Math.max(200,num("intervalMs"))});$("save-out").textContent="Guardado. Vuelve a arrastrar el marcador para que use estos ajustes.";refreshBookmarklet()};$("export").onclick=()=>S.exportDb();$("import").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await S.importDb(f);showCounts();alert("Base de datos importada.")}catch(err){alert(`No se pudo importar: ${err.message}`)}};$("reset").onclick=async()=>{if(!confirm("\xBFBorrar todos los partidos, pron\xF3sticos e historial guardados en este navegador?"))return;await S.resetDb();showCounts()};const refreshBookmarklet=()=>{const code=S.collectorCode();$("bm").href=`javascript:${encodeURIComponent(code)}`;$("bm-code").value=code};$("bm").onclick=e=>{e.preventDefault();alert("Arrastra este bot\xF3n a la barra de marcadores y \xFAsalo estando en www.sofascore.com.")};$("bm-copy").onclick=async()=>{$("bm-code").select();try{await navigator.clipboard.writeText($("bm-code").value)}catch{document.execCommand("copy")}$("bm-copied").textContent="Copiado."};refreshBookmarklet();const errs=S.errorBuffer.slice(-50).reverse();$("errs").innerHTML=errs.length?`<table class="t"><tbody>${errs.map(e=>`<tr><td class="num text-xs">${HF.esc(e.timestamp.replace("T"," ").slice(0,19))}</td><td class="text-xs">${HF.esc(e.source)}</td><td class="text-xs muted" style="max-width:260px;overflow-wrap:anywhere">${HF.esc(e.endpoint||"")}</td><td class="text-xs">${HF.esc(e.error)}</td><td class="text-xs muted">${HF.esc(e.impact)}</td></tr>`).join("")}</tbody></table>`:'<div class="empty">Sin errores en esta sesi\xF3n.</div>';$("log").textContent=S.logBuffer.slice(-80).join("\n")||"Sin actividad todav\xEDa.";showCounts()};
 </script>
 <script>"use strict";(()=>{var G=(t,e)=>()=>(e||t((e={exports:{}}).exports,e),e.exports);var Vn=G((sg,Ja)=>{Ja.exports={}});var Va=G((Zn,Ft)=>{var Kn=void 0,Qn=function(t){return Kn||(Kn=new Promise(function(e,n){var o=typeof t<"u"?t:{},a=o.onAbort;o.onAbort=function(r){n(new Error(r)),a&&a(r)},o.postRun=o.postRun||[],o.postRun.push(function(){e(o)}),Ft=void 0;var s;s||(s=typeof o<"u"?o:{});var i=typeof window=="object",l=typeof importScripts=="function",u=typeof process=="object"&&typeof process.versions=="object"&&typeof process.versions.node=="string";s.onRuntimeInitialized=function(){function r(v,k){switch(typeof k){case"boolean":Nu(v,k?1:0);break;case"number":wu(v,k);break;case"string":vu(v,k,-1,-1);break;case"object":if(k===null)Wa(v);else if(k.length!=null){var W=jn(k,Bn);Tu(v,W,k.length,-1),Yn(W)}else Jn(v,"Wrong API use : tried to return a value of an unknown type ("+k+").",-1);break;default:Wa(v)}}function c(v,k){for(var W=[],K=0;K<v;K+=1){var te=Pe(k+4*K,"i32"),_e=gu(te);if(_e===1||_e===2)te=bu(te);else if(_e===3)te=yu(te);else if(_e===4){_e=te,te=_u(_e),_e=Eu(_e);for(var Qe=new Uint8Array(te),ze=0;ze<te;ze+=1)Qe[ze]=H[_e+ze];te=Qe}else te=null;W.push(te)}return W}function d(v,k){this.Ka=v,this.db=k,this.Ia=1,this.eb=[]}function p(v,k){if(this.db=k,k=ot(v)+1,this.Xa=Vo(k),this.Xa===null)throw Error("Unable to allocate memory for the SQL string");Ge(v,q,this.Xa,k),this.cb=this.Xa,this.Ta=this.hb=null}function b(v){if(this.filename="dbfile_"+(4294967295*Math.random()>>>0),v!=null){var k=this.filename,W="/",K=k;if(W&&(W=typeof W=="string"?W:Gt(W),K=k?Ve(W+"/"+k):W),k=xn(!0,!0),K=Xt(K,(k!==void 0?k:438)&4095|32768,0),v){if(typeof v=="string"){W=Array(v.length);for(var te=0,_e=v.length;te<_e;++te)W[te]=v.charCodeAt(te);v=W}Pn(K,k|146),W=Ht(K,577),Da(W,v,0,v.length,0),Bo(W),Pn(K,k)}}this.handleError(V(this.filename,R)),this.db=Pe(R,"i32"),za(this.db),this.Ya={},this.Ma={}}var R=Tt(4),A=s.cwrap,V=A("sqlite3_open","number",["string","number"]),de=A("sqlite3_close_v2","number",["number"]),ee=A("sqlite3_exec","number",["number","string","number","number","number"]),Le=A("sqlite3_changes","number",["number"]),Me=A("sqlite3_prepare_v2","number",["number","string","number","number","number"]),Ga=A("sqlite3_sql","string",["number"]),Zc=A("sqlite3_normalized_sql","string",["number"]),Xa=A("sqlite3_prepare_v2","number",["number","number","number","number","number"]),eu=A("sqlite3_bind_text","number",["number","number","number","number","number"]),Ha=A("sqlite3_bind_blob","number",["number","number","number","number","number"]),tu=A("sqlite3_bind_double","number",["number","number","number"]),nu=A("sqlite3_bind_int","number",["number","number","number"]),ou=A("sqlite3_bind_parameter_index","number",["number","string"]),su=A("sqlite3_step","number",["number"]),au=A("sqlite3_errmsg","string",["number"]),ru=A("sqlite3_column_count","number",["number"]),iu=A("sqlite3_data_count","number",["number"]),lu=A("sqlite3_column_double","number",["number","number"]),Ba=A("sqlite3_column_text","string",["number","number"]),cu=A("sqlite3_column_blob","number",["number","number"]),uu=A("sqlite3_column_bytes","number",["number","number"]),du=A("sqlite3_column_type","number",["number","number"]),mu=A("sqlite3_column_name","string",["number","number"]),fu=A("sqlite3_reset","number",["number"]),hu=A("sqlite3_clear_bindings","number",["number"]),pu=A("sqlite3_finalize","number",["number"]),ja=A("sqlite3_create_function_v2","number","number string number number number number number number number".split(" ")),gu=A("sqlite3_value_type","number",["number"]),_u=A("sqlite3_value_bytes","number",["number"]),yu=A("sqlite3_value_text","string",["number"]),Eu=A("sqlite3_value_blob","number",["number"]),bu=A("sqlite3_value_double","number",["number"]),wu=A("sqlite3_result_double","",["number","number"]),Wa=A("sqlite3_result_null","",["number"]),vu=A("sqlite3_result_text","",["number","string","number","number"]),Tu=A("sqlite3_result_blob","",["number","number","number","number"]),Nu=A("sqlite3_result_int","",["number","number"]),Jn=A("sqlite3_result_error","",["number","string","number"]),Ya=A("sqlite3_aggregate_context","number",["number","number"]),za=A("RegisterExtensionFunctions","number",["number"]);d.prototype.bind=function(v){if(!this.Ka)throw"Statement closed";return this.reset(),Array.isArray(v)?this.vb(v):v!=null&&typeof v=="object"?this.wb(v):!0},d.prototype.step=function(){if(!this.Ka)throw"Statement closed";this.Ia=1;var v=su(this.Ka);switch(v){case 100:return!0;case 101:return!1;default:throw this.db.handleError(v)}},d.prototype.qb=function(v){return v==null&&(v=this.Ia,this.Ia+=1),lu(this.Ka,v)},d.prototype.zb=function(v){if(v==null&&(v=this.Ia,this.Ia+=1),v=Ba(this.Ka,v),typeof BigInt!="function")throw Error("BigInt is not supported");return BigInt(v)},d.prototype.Ab=function(v){return v==null&&(v=this.Ia,this.Ia+=1),Ba(this.Ka,v)},d.prototype.getBlob=function(v){v==null&&(v=this.Ia,this.Ia+=1);var k=uu(this.Ka,v);v=cu(this.Ka,v);for(var W=new Uint8Array(k),K=0;K<k;K+=1)W[K]=H[v+K];return W},d.prototype.get=function(v,k){k=k||{},v!=null&&this.bind(v)&&this.step(),v=[];for(var W=iu(this.Ka),K=0;K<W;K+=1)switch(du(this.Ka,K)){case 1:var te=k.useBigInt?this.zb(K):this.qb(K);v.push(te);break;case 2:v.push(this.qb(K));break;case 3:v.push(this.Ab(K));break;case 4:v.push(this.getBlob(K));break;default:v.push(null)}return v},d.prototype.getColumnNames=function(){for(var v=[],k=ru(this.Ka),W=0;W<k;W+=1)v.push(mu(this.Ka,W));return v},d.prototype.getAsObject=function(v,k){v=this.get(v,k),k=this.getColumnNames();for(var W={},K=0;K<k.length;K+=1)W[k[K]]=v[K];return W},d.prototype.getSQL=function(){return Ga(this.Ka)},d.prototype.getNormalizedSQL=function(){return Zc(this.Ka)},d.prototype.run=function(v){return v!=null&&this.bind(v),this.step(),this.reset()},d.prototype.mb=function(v,k){k==null&&(k=this.Ia,this.Ia+=1),v=Pt(v);var W=jn(v,Bn);this.eb.push(W),this.db.handleError(eu(this.Ka,k,W,v.length-1,0))},d.prototype.ub=function(v,k){k==null&&(k=this.Ia,this.Ia+=1);var W=jn(v,Bn);this.eb.push(W),this.db.handleError(Ha(this.Ka,k,W,v.length,0))},d.prototype.lb=function(v,k){k==null&&(k=this.Ia,this.Ia+=1),this.db.handleError((v===(v|0)?nu:tu)(this.Ka,k,v))},d.prototype.xb=function(v){v==null&&(v=this.Ia,this.Ia+=1),Ha(this.Ka,v,0,0,0)},d.prototype.nb=function(v,k){switch(k==null&&(k=this.Ia,this.Ia+=1),typeof v){case"string":this.mb(v,k);return;case"number":this.lb(v,k);return;case"bigint":this.mb(v.toString(),k);return;case"boolean":this.lb(v+0,k);return;case"object":if(v===null){this.xb(k);return}if(v.length!=null){this.ub(v,k);return}}throw"Wrong API use : tried to bind a value of an unknown type ("+v+")."},d.prototype.wb=function(v){var k=this;return Object.keys(v).forEach(function(W){var K=ou(k.Ka,W);K!==0&&k.nb(v[W],K)}),!0},d.prototype.vb=function(v){for(var k=0;k<v.length;k+=1)this.nb(v[k],k+1);return!0},d.prototype.reset=function(){return this.freemem(),hu(this.Ka)===0&&fu(this.Ka)===0},d.prototype.freemem=function(){for(var v;(v=this.eb.pop())!==void 0;)Yn(v)},d.prototype.free=function(){this.freemem();var v=pu(this.Ka)===0;return delete this.db.Ya[this.Ka],this.Ka=0,v},p.prototype.next=function(){if(this.Xa===null)return{done:!0};if(this.Ta!==null&&(this.Ta.free(),this.Ta=null),!this.db.db)throw this.fb(),Error("Database closed");var v=hn(),k=Tt(4);ut(R),ut(k);try{this.db.handleError(Xa(this.db.db,this.cb,-1,R,k)),this.cb=Pe(k,"i32");var W=Pe(R,"i32");return W===0?(this.fb(),{done:!0}):(this.Ta=new d(W,this.db),this.db.Ya[W]=this.Ta,{value:this.Ta,done:!1})}catch(K){throw this.hb=dt(this.cb),this.fb(),K}finally{fn(v)}},p.prototype.fb=function(){Yn(this.Xa),this.Xa=null},p.prototype.getRemainingSQL=function(){return this.hb!==null?this.hb:dt(this.cb)},typeof Symbol=="function"&&typeof Symbol.iterator=="symbol"&&(p.prototype[Symbol.iterator]=function(){return this}),b.prototype.run=function(v,k){if(!this.db)throw"Database closed";if(k){v=this.prepare(v,k);try{v.step()}finally{v.free()}}else this.handleError(ee(this.db,v,0,0,R));return this},b.prototype.exec=function(v,k,W){if(!this.db)throw"Database closed";var K=hn(),te=null;try{var _e=zo(v),Qe=Tt(4);for(v=[];Pe(_e,"i8")!==0;){ut(R),ut(Qe),this.handleError(Xa(this.db,_e,-1,R,Qe));var ze=Pe(R,"i32");if(_e=Pe(Qe,"i32"),ze!==0){var Xe=null;for(te=new d(ze,this),k!=null&&te.bind(k);te.step();)Xe===null&&(Xe={columns:te.getColumnNames(),values:[]},v.push(Xe)),Xe.values.push(te.get(null,W));te.free()}}return v}catch(Ze){throw te&&te.free(),Ze}finally{fn(K)}},b.prototype.each=function(v,k,W,K,te){typeof k=="function"&&(K=W,W=k,k=void 0),v=this.prepare(v,k);try{for(;v.step();)W(v.getAsObject(null,te))}finally{v.free()}if(typeof K=="function")return K()},b.prototype.prepare=function(v,k){if(ut(R),this.handleError(Me(this.db,v,-1,R,0)),v=Pe(R,"i32"),v===0)throw"Nothing to prepare";var W=new d(v,this);return k!=null&&W.bind(k),this.Ya[v]=W},b.prototype.iterateStatements=function(v){return new p(v,this)},b.prototype.export=function(){Object.values(this.Ya).forEach(function(k){k.free()}),Object.values(this.Ma).forEach(Bt),this.Ma={},this.handleError(de(this.db));var v=zc(this.filename);return this.handleError(V(this.filename,R)),this.db=Pe(R,"i32"),za(this.db),v},b.prototype.close=function(){this.db!==null&&(Object.values(this.Ya).forEach(function(v){v.free()}),Object.values(this.Ma).forEach(Bt),this.Ma={},this.handleError(de(this.db)),Aa("/"+this.filename),this.db=null)},b.prototype.handleError=function(v){if(v===0)return null;throw v=au(this.db),Error(v)},b.prototype.getRowsModified=function(){return Le(this.db)},b.prototype.create_function=function(v,k){Object.prototype.hasOwnProperty.call(this.Ma,v)&&(Bt(this.Ma[v]),delete this.Ma[v]);var W=Wn(function(K,te,_e){te=c(te,_e);try{var Qe=k.apply(null,te)}catch(ze){Jn(K,ze,-1);return}r(K,Qe)},"viii");return this.Ma[v]=W,this.handleError(ja(this.db,v,k.length,1,0,W,0,0,0)),this},b.prototype.create_aggregate=function(v,k){var W=k.init||function(){return null},K=k.finalize||function(Xe){return Xe},te=k.step;if(!te)throw"An aggregate function must have a step function in "+v;var _e={};Object.hasOwnProperty.call(this.Ma,v)&&(Bt(this.Ma[v]),delete this.Ma[v]),k=v+"__finalize",Object.hasOwnProperty.call(this.Ma,k)&&(Bt(this.Ma[k]),delete this.Ma[k]);var Qe=Wn(function(Xe,Ze,Ko){var kt=Ya(Xe,1);Object.hasOwnProperty.call(_e,kt)||(_e[kt]=W()),Ze=c(Ze,Ko),Ze=[_e[kt]].concat(Ze);try{_e[kt]=te.apply(null,Ze)}catch(Su){delete _e[kt],Jn(Xe,Su,-1)}},"viii"),ze=Wn(function(Xe){var Ze=Ya(Xe,1);try{var Ko=K(_e[Ze])}catch(kt){delete _e[Ze],Jn(Xe,kt,-1);return}r(Xe,Ko),delete _e[Ze]},"vi");return this.Ma[v]=Qe,this.Ma[k]=ze,this.handleError(ja(this.db,v,te.length-1,1,0,0,Qe,ze,0)),this},s.Database=b};var m=Object.assign({},s),f="./this.program",_="",g,y;if(u){var w=Vn(),E=Vn();_=__dirname+"/",y=r=>(r=we(r)?new URL(r):E.normalize(r),w.readFileSync(r)),g=r=>(r=we(r)?new URL(r):E.normalize(r),new Promise((c,d)=>{w.readFile(r,void 0,(p,b)=>{p?d(p):c(b.buffer)})})),!s.thisProgram&&1<process.argv.length&&(f=process.argv[1].replace(/\\/g,"/")),process.argv.slice(2),typeof Ft<"u"&&(Ft.exports=s)}else(i||l)&&(l?_=self.location.href:typeof document<"u"&&document.currentScript&&(_=document.currentScript.src),_=_.startsWith("blob:")?"":_.substr(0,_.replace(/[?#].*/,"").lastIndexOf("/")+1),l&&(y=r=>{var c=new XMLHttpRequest;return c.open("GET",r,!1),c.responseType="arraybuffer",c.send(null),new Uint8Array(c.response)}),g=r=>we(r)?new Promise((c,d)=>{var p=new XMLHttpRequest;p.open("GET",r,!0),p.responseType="arraybuffer",p.onload=()=>{(p.status==200||p.status==0&&p.response)&&d(p.response),c(p.status)},p.onerror=c,p.send(null)}):fetch(r,{credentials:"same-origin"}).then(c=>c.ok?c.arrayBuffer():Promise.reject(Error(c.status+" : "+c.url))));var S=s.print||console.log.bind(console),O=s.printErr||console.error.bind(console);Object.assign(s,m),m=null,s.thisProgram&&(f=s.thisProgram);var M;s.wasmBinary&&(M=s.wasmBinary);var $,J=!1,H,q,N,C,F,T,P;function X(){var r=$.buffer;s.HEAP8=H=new Int8Array(r),s.HEAP16=N=new Int16Array(r),s.HEAPU8=q=new Uint8Array(r),s.HEAPU16=new Uint16Array(r),s.HEAP32=C=new Int32Array(r),s.HEAPU32=F=new Uint32Array(r),s.HEAPF32=T=new Float32Array(r),s.HEAPF64=P=new Float64Array(r)}var Q=[],re=[],ge=[];function je(){var r=s.preRun.shift();Q.unshift(r)}var xe=0,lt=null,Se=null;function Ae(r){throw s.onAbort?.(r),r="Aborted("+r+")",O(r),J=!0,new WebAssembly.RuntimeError(r+". Build with -sASSERTIONS for more info.")}var oe=r=>r.startsWith("data:application/octet-stream;base64,"),we=r=>r.startsWith("file://"),Re;function Fe(r){if(r==Re&&M)return new Uint8Array(M);if(y)return y(r);throw"both async and sync fetching of the wasm failed"}function bt(r){return M?Promise.resolve().then(()=>Fe(r)):g(r).then(c=>new Uint8Array(c),()=>Fe(r))}function ct(r,c,d){return bt(r).then(p=>WebAssembly.instantiate(p,c)).then(d,p=>{O(`failed to asynchronously prepare wasm: ${p}`),Ae(p)})}function he(r,c){var d=Re;M||typeof WebAssembly.instantiateStreaming!="function"||oe(d)||we(d)||u||typeof fetch!="function"?ct(d,r,c):fetch(d,{credentials:"same-origin"}).then(p=>WebAssembly.instantiateStreaming(p,r).then(c,function(b){return O(`wasm streaming compile failed: ${b}`),O("falling back to ArrayBuffer instantiation"),ct(d,r,c)}))}var Y,ie,nt=r=>{for(;0<r.length;)r.shift()(s)};function Pe(r,c="i8"){switch(c.endsWith("*")&&(c="*"),c){case"i1":return H[r];case"i8":return H[r];case"i16":return N[r>>1];case"i32":return C[r>>2];case"i64":Ae("to do getValue(i64) use WASM_BIGINT");case"float":return T[r>>2];case"double":return P[r>>3];case"*":return F[r>>2];default:Ae(`invalid type for getValue: ${c}`)}}function ut(r){var c="i32";switch(c.endsWith("*")&&(c="*"),c){case"i1":H[r]=0;break;case"i8":H[r]=0;break;case"i16":N[r>>1]=0;break;case"i32":C[r>>2]=0;break;case"i64":Ae("to do setValue(i64) use WASM_BIGINT");case"float":T[r>>2]=0;break;case"double":P[r>>3]=0;break;case"*":F[r>>2]=0;break;default:Ae(`invalid type for setValue: ${c}`)}}var qt=typeof TextDecoder<"u"?new TextDecoder:void 0,ce=(r,c,d)=>{var p=c+d;for(d=c;r[d]&&!(d>=p);)++d;if(16<d-c&&r.buffer&&qt)return qt.decode(r.subarray(c,d));for(p="";c<d;){var b=r[c++];if(b&128){var R=r[c++]&63;if((b&224)==192)p+=String.fromCharCode((b&31)<<6|R);else{var A=r[c++]&63;b=(b&240)==224?(b&15)<<12|R<<6|A:(b&7)<<18|R<<12|A<<6|r[c++]&63,65536>b?p+=String.fromCharCode(b):(b-=65536,p+=String.fromCharCode(55296|b>>10,56320|b&1023))}}else p+=String.fromCharCode(b)}return p},dt=(r,c)=>r?ce(q,r,c):"",mt=(r,c)=>{for(var d=0,p=r.length-1;0<=p;p--){var b=r[p];b==="."?r.splice(p,1):b===".."?(r.splice(p,1),d++):d&&(r.splice(p,1),d--)}if(c)for(;d;d--)r.unshift("..");return r},Ve=r=>{var c=r.charAt(0)==="/",d=r.substr(-1)==="/";return(r=mt(r.split("/").filter(p=>!!p),!c).join("/"))||c||(r="."),r&&d&&(r+="/"),(c?"/":"")+r},x=r=>{var c=/^(\/?|)([\s\S]*?)((?:\.{1,2}|[^\/]+?|)(\.[^.\/]*|))(?:[\/]*)$/.exec(r).slice(1);return r=c[0],c=c[1],!r&&!c?".":(c&&(c=c.substr(0,c.length-1)),r+c)},j=r=>{if(r==="/")return"/";r=Ve(r),r=r.replace(/\/$/,"");var c=r.lastIndexOf("/");return c===-1?r:r.substr(c+1)},$e=()=>{if(typeof crypto=="object"&&typeof crypto.getRandomValues=="function")return d=>crypto.getRandomValues(d);if(u)try{var r=Vn();if(r.randomFillSync)return d=>r.randomFillSync(d);var c=r.randomBytes;return d=>(d.set(c(d.byteLength)),d)}catch{}Ae("initRandomDevice")},qe=r=>(qe=$e())(r),wt=(...r)=>{for(var c="",d=!1,p=r.length-1;-1<=p&&!d;p--){if(d=0<=p?r[p]:"/",typeof d!="string")throw new TypeError("Arguments to path.resolve must be strings");if(!d)return"";c=d+"/"+c,d=d.charAt(0)==="/"}return c=mt(c.split("/").filter(b=>!!b),!d).join("/"),(d?"/":"")+c||"."},Ke=[],ot=r=>{for(var c=0,d=0;d<r.length;++d){var p=r.charCodeAt(d);127>=p?c++:2047>=p?c+=2:55296<=p&&57343>=p?(c+=4,++d):c+=3}return c},Ge=(r,c,d,p)=>{if(!(0<p))return 0;var b=d;p=d+p-1;for(var R=0;R<r.length;++R){var A=r.charCodeAt(R);if(55296<=A&&57343>=A){var V=r.charCodeAt(++R);A=65536+((A&1023)<<10)|V&1023}if(127>=A){if(d>=p)break;c[d++]=A}else{if(2047>=A){if(d+1>=p)break;c[d++]=192|A>>6}else{if(65535>=A){if(d+2>=p)break;c[d++]=224|A>>12}else{if(d+3>=p)break;c[d++]=240|A>>18,c[d++]=128|A>>12&63}c[d++]=128|A>>6&63}c[d++]=128|A&63}}return c[d]=0,d-b};function Pt(r,c){var d=Array(ot(r)+1);return r=Ge(r,d,0,d.length),c&&(d.length=r),d}var Fn=[];function Cn(r,c){Fn[r]={input:[],output:[],Wa:c},We(r,$o)}var $o={open(r){var c=Fn[r.node.rdev];if(!c)throw new U(43);r.tty=c,r.seekable=!1},close(r){r.tty.Wa.fsync(r.tty)},fsync(r){r.tty.Wa.fsync(r.tty)},read(r,c,d,p){if(!r.tty||!r.tty.Wa.rb)throw new U(60);for(var b=0,R=0;R<p;R++){try{var A=r.tty.Wa.rb(r.tty)}catch{throw new U(29)}if(A===void 0&&b===0)throw new U(6);if(A==null)break;b++,c[d+R]=A}return b&&(r.node.timestamp=Date.now()),b},write(r,c,d,p){if(!r.tty||!r.tty.Wa.ib)throw new U(60);try{for(var b=0;b<p;b++)r.tty.Wa.ib(r.tty,c[d+b])}catch{throw new U(29)}return p&&(r.node.timestamp=Date.now()),b}},Uo={rb(){e:{if(!Ke.length){var r=null;if(u){var c=Buffer.alloc(256),d=0,p=process.stdin.fd;try{d=w.readSync(p,c,0,256)}catch(b){if(b.toString().includes("EOF"))d=0;else throw b}0<d&&(r=c.slice(0,d).toString("utf-8"))}else typeof window<"u"&&typeof window.prompt=="function"&&(r=window.prompt("Input: "),r!==null&&(r+=`
-`));if(!r){r=null;break e}Ke=Pt(r,!0)}r=Ke.shift()}return r},ib(r,c){c===null||c===10?(S(ce(r.output,0)),r.output=[]):c!=0&&r.output.push(c)},fsync(r){r.output&&0<r.output.length&&(S(ce(r.output,0)),r.output=[])},Lb(){return{Gb:25856,Ib:5,Fb:191,Hb:35387,Eb:[3,28,127,21,4,0,1,0,17,19,26,0,18,15,23,22,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}},Mb(){return 0},Nb(){return[24,80]}},qo={ib(r,c){c===null||c===10?(O(ce(r.output,0)),r.output=[]):c!=0&&r.output.push(c)},fsync(r){r.output&&0<r.output.length&&(O(ce(r.output,0)),r.output=[])}};function Dn(r,c){var d=r.Ha?r.Ha.length:0;d>=c||(c=Math.max(c,d*(1048576>d?2:1.125)>>>0),d!=0&&(c=Math.max(c,256)),d=r.Ha,r.Ha=new Uint8Array(c),0<r.La&&r.Ha.set(d.subarray(0,r.La),0))}var Z={Pa:null,Qa(){return Z.createNode(null,"/",16895,0)},createNode(r,c,d,p){if((d&61440)===24576||(d&61440)===4096)throw new U(63);return Z.Pa||(Z.Pa={dir:{node:{Oa:Z.Fa.Oa,Na:Z.Fa.Na,lookup:Z.Fa.lookup,$a:Z.Fa.$a,rename:Z.Fa.rename,unlink:Z.Fa.unlink,rmdir:Z.Fa.rmdir,readdir:Z.Fa.readdir,symlink:Z.Fa.symlink},stream:{Sa:Z.Ga.Sa}},file:{node:{Oa:Z.Fa.Oa,Na:Z.Fa.Na},stream:{Sa:Z.Ga.Sa,read:Z.Ga.read,write:Z.Ga.write,kb:Z.Ga.kb,ab:Z.Ga.ab,bb:Z.Ga.bb}},link:{node:{Oa:Z.Fa.Oa,Na:Z.Fa.Na,readlink:Z.Fa.readlink},stream:{}},ob:{node:{Oa:Z.Fa.Oa,Na:Z.Fa.Na},stream:qn}}),d=D(r,c,d,p),B(d.mode)?(d.Fa=Z.Pa.dir.node,d.Ga=Z.Pa.dir.stream,d.Ha={}):(d.mode&61440)===32768?(d.Fa=Z.Pa.file.node,d.Ga=Z.Pa.file.stream,d.La=0,d.Ha=null):(d.mode&61440)===40960?(d.Fa=Z.Pa.link.node,d.Ga=Z.Pa.link.stream):(d.mode&61440)===8192&&(d.Fa=Z.Pa.ob.node,d.Ga=Z.Pa.ob.stream),d.timestamp=Date.now(),r&&(r.Ha[c]=d,r.timestamp=d.timestamp),d},Kb(r){return r.Ha?r.Ha.subarray?r.Ha.subarray(0,r.La):new Uint8Array(r.Ha):new Uint8Array(0)},Fa:{Oa(r){var c={};return c.dev=(r.mode&61440)===8192?r.id:1,c.ino=r.id,c.mode=r.mode,c.nlink=1,c.uid=0,c.gid=0,c.rdev=r.rdev,B(r.mode)?c.size=4096:(r.mode&61440)===32768?c.size=r.La:(r.mode&61440)===40960?c.size=r.link.length:c.size=0,c.atime=new Date(r.timestamp),c.mtime=new Date(r.timestamp),c.ctime=new Date(r.timestamp),c.yb=4096,c.blocks=Math.ceil(c.size/c.yb),c},Na(r,c){if(c.mode!==void 0&&(r.mode=c.mode),c.timestamp!==void 0&&(r.timestamp=c.timestamp),c.size!==void 0&&(c=c.size,r.La!=c))if(c==0)r.Ha=null,r.La=0;else{var d=r.Ha;r.Ha=new Uint8Array(c),d&&r.Ha.set(d.subarray(0,Math.min(c,r.La))),r.La=c}},lookup(){throw ln[44]},$a(r,c,d,p){return Z.createNode(r,c,d,p)},rename(r,c,d){if(B(r.mode)){try{var p=I(c,d)}catch{}if(p)for(var b in p.Ha)throw new U(55)}delete r.parent.Ha[r.name],r.parent.timestamp=Date.now(),r.name=d,c.Ha[d]=r,c.timestamp=r.parent.timestamp},unlink(r,c){delete r.Ha[c],r.timestamp=Date.now()},rmdir(r,c){var d=I(r,c),p;for(p in d.Ha)throw new U(55);delete r.Ha[c],r.timestamp=Date.now()},readdir(r){var c=[".",".."],d;for(d of Object.keys(r.Ha))c.push(d);return c},symlink(r,c,d){return r=Z.createNode(r,c,41471,0),r.link=d,r},readlink(r){if((r.mode&61440)!==40960)throw new U(28);return r.link}},Ga:{read(r,c,d,p,b){var R=r.node.Ha;if(b>=r.node.La)return 0;if(r=Math.min(r.node.La-b,p),8<r&&R.subarray)c.set(R.subarray(b,b+r),d);else for(p=0;p<r;p++)c[d+p]=R[b+p];return r},write(r,c,d,p,b,R){if(c.buffer===H.buffer&&(R=!1),!p)return 0;if(r=r.node,r.timestamp=Date.now(),c.subarray&&(!r.Ha||r.Ha.subarray)){if(R)return r.Ha=c.subarray(d,d+p),r.La=p;if(r.La===0&&b===0)return r.Ha=c.slice(d,d+p),r.La=p;if(b+p<=r.La)return r.Ha.set(c.subarray(d,d+p),b),p}if(Dn(r,b+p),r.Ha.subarray&&c.subarray)r.Ha.set(c.subarray(d,d+p),b);else for(R=0;R<p;R++)r.Ha[b+R]=c[d+R];return r.La=Math.max(r.La,b+p),p},Sa(r,c,d){if(d===1?c+=r.position:d===2&&(r.node.mode&61440)===32768&&(c+=r.node.La),0>c)throw new U(28);return c},kb(r,c,d){Dn(r.node,c+d),r.node.La=Math.max(r.node.La,c+d)},ab(r,c,d,p,b){if((r.node.mode&61440)!==32768)throw new U(43);if(r=r.node.Ha,b&2||r.buffer!==H.buffer){if((0<d||d+c<r.length)&&(r.subarray?r=r.subarray(d,d+c):r=Array.prototype.slice.call(r,d,d+c)),d=!0,c=65536*Math.ceil(c/65536),(b=qa(65536,c))?(q.fill(0,b,b+c),c=b):c=0,!c)throw new U(48);H.set(r,c)}else d=!1,c=r.byteOffset;return{Cb:c,tb:d}},bb(r,c,d,p){return Z.Ga.write(r,c,0,p,d,!1),0}}},xn=(r,c)=>{var d=0;return r&&(d|=365),c&&(d|=146),d},rn=null,$n={},Ot=[],Po=1,st=null,Un=!0,U=class{constructor(r){this.name="ErrnoError",this.Ja=r}},ln={},Go=class{constructor(){this.Za={},this.node=null}get flags(){return this.Za.flags}set flags(r){this.Za.flags=r}get position(){return this.Za.position}set position(r){this.Za.position=r}},Xo=class{constructor(r,c,d,p){r||(r=this),this.parent=r,this.Qa=r.Qa,this.Ua=null,this.id=Po++,this.name=c,this.mode=d,this.Fa={},this.Ga={},this.rdev=p}get read(){return(this.mode&365)===365}set read(r){r?this.mode|=365:this.mode&=-366}get write(){return(this.mode&146)===146}set write(r){r?this.mode|=146:this.mode&=-147}};function Ce(r,c={}){if(r=wt(r),!r)return{path:"",node:null};if(c=Object.assign({pb:!0,jb:0},c),8<c.jb)throw new U(32);r=r.split("/").filter(A=>!!A);for(var d=rn,p="/",b=0;b<r.length;b++){var R=b===r.length-1;if(R&&c.parent)break;if(d=I(d,r[b]),p=Ve(p+"/"+r[b]),d.Ua&&(!R||R&&c.pb)&&(d=d.Ua.root),!R||c.Ra){for(R=0;(d.mode&61440)===40960;)if(d=Ma(p),p=wt(x(p),d),d=Ce(p,{jb:c.jb+1}).node,40<R++)throw new U(32)}}return{path:p,node:d}}function Gt(r){for(var c;;){if(r===r.parent)return r=r.Qa.sb,c?r[r.length-1]!=="/"?`${r}/${c}`:r+c:r;c=c?`${r.name}/${c}`:r.name,r=r.parent}}function h(r,c){for(var d=0,p=0;p<c.length;p++)d=(d<<5)-d+c.charCodeAt(p)|0;return(r+d>>>0)%st.length}function L(r){var c=h(r.parent.id,r.name);if(st[c]===r)st[c]=r.Va;else for(c=st[c];c;){if(c.Va===r){c.Va=r.Va;break}c=c.Va}}function I(r,c){var d=B(r.mode)?(d=se(r,"x"))?d:r.Fa.lookup?0:2:54;if(d)throw new U(d);for(d=st[h(r.id,c)];d;d=d.Va){var p=d.name;if(d.parent.id===r.id&&p===c)return d}return r.Fa.lookup(r,c)}function D(r,c,d,p){return r=new Xo(r,c,d,p),c=h(r.parent.id,r.name),r.Va=st[c],st[c]=r}function B(r){return(r&61440)===16384}function le(r){var c=["r","w","rw"][r&3];return r&512&&(c+="w"),c}function se(r,c){if(Un)return 0;if(!c.includes("r")||r.mode&292){if(c.includes("w")&&!(r.mode&146)||c.includes("x")&&!(r.mode&73))return 2}else return 2;return 0}function ae(r,c){try{return I(r,c),20}catch{}return se(r,"wx")}function ue(r,c,d){try{var p=I(r,c)}catch(b){return b.Ja}if(r=se(r,"wx"))return r;if(d){if(!B(p.mode))return 54;if(p===p.parent||Gt(p)==="/")return 10}else if(B(p.mode))return 31;return 0}function ve(r){if(r=Ot[r],!r)throw new U(8);return r}function ft(r,c=-1){if(r=Object.assign(new Go,r),c==-1)e:{for(c=0;4096>=c;c++)if(!Ot[c])break e;throw new U(33)}return r.fd=c,Ot[c]=r}function At(r,c=-1){return r=ft(r,c),r.Ga?.Jb?.(r),r}var qn={open(r){r.Ga=$n[r.node.rdev].Ga,r.Ga.open?.(r)},Sa(){throw new U(70)}};function We(r,c){$n[r]={Ga:c}}function cn(r,c){var d=c==="/";if(d&&rn)throw new U(10);if(!d&&c){var p=Ce(c,{pb:!1});if(c=p.path,p=p.node,p.Ua)throw new U(10);if(!B(p.mode))throw new U(54)}c={type:r,Ob:{},sb:c,Bb:[]},r=r.Qa(c),r.Qa=c,c.root=r,d?rn=r:p&&(p.Ua=c,p.Qa&&p.Qa.Bb.push(c))}function Xt(r,c,d){var p=Ce(r,{parent:!0}).node;if(r=j(r),!r||r==="."||r==="..")throw new U(28);var b=ae(p,r);if(b)throw new U(b);if(!p.Fa.$a)throw new U(63);return p.Fa.$a(p,r,c,d)}function Ye(r,c){return Xt(r,(c!==void 0?c:511)&1023|16384,0)}function vt(r,c,d){typeof d>"u"&&(d=c,c=438),Xt(r,c|8192,d)}function Ho(r,c){if(!wt(r))throw new U(44);var d=Ce(c,{parent:!0}).node;if(!d)throw new U(44);c=j(c);var p=ae(d,c);if(p)throw new U(p);if(!d.Fa.symlink)throw new U(63);d.Fa.symlink(d,c,r)}function Oa(r){var c=Ce(r,{parent:!0}).node;r=j(r);var d=I(c,r),p=ue(c,r,!0);if(p)throw new U(p);if(!c.Fa.rmdir)throw new U(63);if(d.Ua)throw new U(10);c.Fa.rmdir(c,r),L(d)}function Aa(r){var c=Ce(r,{parent:!0}).node;if(!c)throw new U(44);r=j(r);var d=I(c,r),p=ue(c,r,!1);if(p)throw new U(p);if(!c.Fa.unlink)throw new U(63);if(d.Ua)throw new U(10);c.Fa.unlink(c,r),L(d)}function Ma(r){if(r=Ce(r).node,!r)throw new U(44);if(!r.Fa.readlink)throw new U(28);return wt(Gt(r.parent),r.Fa.readlink(r))}function un(r,c){if(r=Ce(r,{Ra:!c}).node,!r)throw new U(44);if(!r.Fa.Oa)throw new U(63);return r.Fa.Oa(r)}function Ia(r){return un(r,!0)}function Pn(r,c){if(r=typeof r=="string"?Ce(r,{Ra:!0}).node:r,!r.Fa.Na)throw new U(63);r.Fa.Na(r,{mode:c&4095|r.mode&-4096,timestamp:Date.now()})}function ka(r,c){if(0>c)throw new U(28);if(r=typeof r=="string"?Ce(r,{Ra:!0}).node:r,!r.Fa.Na)throw new U(63);if(B(r.mode))throw new U(31);if((r.mode&61440)!==32768)throw new U(28);var d=se(r,"w");if(d)throw new U(d);r.Fa.Na(r,{size:c,timestamp:Date.now()})}function Ht(r,c,d){if(r==="")throw new U(44);if(typeof c=="string"){var p={r:0,"r+":2,w:577,"w+":578,a:1089,"a+":1090}[c];if(typeof p>"u")throw Error(`Unknown file open mode: ${c}`);c=p}if(d=c&64?(typeof d>"u"?438:d)&4095|32768:0,typeof r=="object")var b=r;else{r=Ve(r);try{b=Ce(r,{Ra:!(c&131072)}).node}catch{}}if(p=!1,c&64)if(b){if(c&128)throw new U(20)}else b=Xt(r,d,0),p=!0;if(!b)throw new U(44);if((b.mode&61440)===8192&&(c&=-513),c&65536&&!B(b.mode))throw new U(54);if(!p&&(d=b?(b.mode&61440)===40960?32:B(b.mode)&&(le(c)!=="r"||c&512)?31:se(b,le(c)):44))throw new U(d);return c&512&&!p&&ka(b,0),c&=-131713,b=ft({node:b,path:Gt(b),flags:c,seekable:!0,position:0,Ga:b.Ga,Db:[],error:!1}),b.Ga.open&&b.Ga.open(b),!s.logReadFiles||c&1||(jo||(jo={}),r in jo||(jo[r]=1)),b}function Bo(r){if(r.fd===null)throw new U(8);r.gb&&(r.gb=null);try{r.Ga.close&&r.Ga.close(r)}catch(c){throw c}finally{Ot[r.fd]=null}r.fd=null}function Fa(r,c,d){if(r.fd===null)throw new U(8);if(!r.seekable||!r.Ga.Sa)throw new U(70);if(d!=0&&d!=1&&d!=2)throw new U(28);r.position=r.Ga.Sa(r,c,d),r.Db=[]}function Ca(r,c,d,p,b){if(0>p||0>b)throw new U(28);if(r.fd===null)throw new U(8);if((r.flags&2097155)===1)throw new U(8);if(B(r.node.mode))throw new U(31);if(!r.Ga.read)throw new U(28);var R=typeof b<"u";if(!R)b=r.position;else if(!r.seekable)throw new U(70);return c=r.Ga.read(r,c,d,p,b),R||(r.position+=c),c}function Da(r,c,d,p,b){if(0>p||0>b)throw new U(28);if(r.fd===null)throw new U(8);if(!(r.flags&2097155))throw new U(8);if(B(r.node.mode))throw new U(31);if(!r.Ga.write)throw new U(28);r.seekable&&r.flags&1024&&Fa(r,0,2);var R=typeof b<"u";if(!R)b=r.position;else if(!r.seekable)throw new U(70);return c=r.Ga.write(r,c,d,p,b,void 0),R||(r.position+=c),c}function zc(r){var c="binary";if(c!=="utf8"&&c!=="binary")throw Error(`Invalid encoding type "${c}"`);var d,p=Ht(r,p||0);r=un(r).size;var b=new Uint8Array(r);return Ca(p,b,0,r,0),c==="utf8"?d=ce(b,0):c==="binary"&&(d=b),Bo(p),d}var xa;function dn(r,c,d){r=Ve("/dev/"+r);var p=xn(!!c,!!d);$a||($a=64);var b=$a++<<8|0;We(b,{open(R){R.seekable=!1},close(){d?.buffer?.length&&d(10)},read(R,A,V,de){for(var ee=0,Le=0;Le<de;Le++){try{var Me=c()}catch{throw new U(29)}if(Me===void 0&&ee===0)throw new U(6);if(Me==null)break;ee++,A[V+Le]=Me}return ee&&(R.node.timestamp=Date.now()),ee},write(R,A,V,de){for(var ee=0;ee<de;ee++)try{d(A[V+ee])}catch{throw new U(29)}return de&&(R.node.timestamp=Date.now()),ee}}),vt(r,p,b)}var $a,Ee={},jo;function Mt(r,c,d){if(c.charAt(0)==="/")return c;if(r=r===-100?"/":ve(r).path,c.length==0){if(!d)throw new U(44);return r}return Ve(r+"/"+c)}function Gn(r,c,d){r=r(c),C[d>>2]=r.dev,C[d+4>>2]=r.mode,F[d+8>>2]=r.nlink,C[d+12>>2]=r.uid,C[d+16>>2]=r.gid,C[d+20>>2]=r.rdev,ie=[r.size>>>0,(Y=r.size,1<=+Math.abs(Y)?0<Y?+Math.floor(Y/4294967296)>>>0:~~+Math.ceil((Y-+(~~Y>>>0))/4294967296)>>>0:0)],C[d+24>>2]=ie[0],C[d+28>>2]=ie[1],C[d+32>>2]=4096,C[d+36>>2]=r.blocks,c=r.atime.getTime();var p=r.mtime.getTime(),b=r.ctime.getTime();return ie=[Math.floor(c/1e3)>>>0,(Y=Math.floor(c/1e3),1<=+Math.abs(Y)?0<Y?+Math.floor(Y/4294967296)>>>0:~~+Math.ceil((Y-+(~~Y>>>0))/4294967296)>>>0:0)],C[d+40>>2]=ie[0],C[d+44>>2]=ie[1],F[d+48>>2]=c%1e3*1e3,ie=[Math.floor(p/1e3)>>>0,(Y=Math.floor(p/1e3),1<=+Math.abs(Y)?0<Y?+Math.floor(Y/4294967296)>>>0:~~+Math.ceil((Y-+(~~Y>>>0))/4294967296)>>>0:0)],C[d+56>>2]=ie[0],C[d+60>>2]=ie[1],F[d+64>>2]=p%1e3*1e3,ie=[Math.floor(b/1e3)>>>0,(Y=Math.floor(b/1e3),1<=+Math.abs(Y)?0<Y?+Math.floor(Y/4294967296)>>>0:~~+Math.ceil((Y-+(~~Y>>>0))/4294967296)>>>0:0)],C[d+72>>2]=ie[0],C[d+76>>2]=ie[1],F[d+80>>2]=b%1e3*1e3,ie=[r.ino>>>0,(Y=r.ino,1<=+Math.abs(Y)?0<Y?+Math.floor(Y/4294967296)>>>0:~~+Math.ceil((Y-+(~~Y>>>0))/4294967296)>>>0:0)],C[d+88>>2]=ie[0],C[d+92>>2]=ie[1],0}var Xn=void 0;function Hn(){var r=C[+Xn>>2];return Xn+=4,r}var mn=(r,c)=>c+2097152>>>0<4194305-!!r?(r>>>0)+4294967296*c:NaN,Jc=[0,31,60,91,121,152,182,213,244,274,305,335],Vc=[0,31,59,90,120,151,181,212,243,273,304,334],Wo={},Ua=()=>{if(!Yo){var r={USER:"web_user",LOGNAME:"web_user",PATH:"/",PWD:"/",HOME:"/home/web_user",LANG:(typeof navigator=="object"&&navigator.languages&&navigator.languages[0]||"C").replace("-","_")+".UTF-8",_:f||"./this.program"},c;for(c in Wo)Wo[c]===void 0?delete r[c]:r[c]=Wo[c];var d=[];for(c in r)d.push(`${c}=${r[c]}`);Yo=d}return Yo},Yo,zo=r=>{var c=ot(r)+1,d=Tt(c);return Ge(r,q,d,c),d},Kc=(r,c,d,p)=>{var b={string:ee=>{var Le=0;return ee!=null&&ee!==0&&(Le=zo(ee)),Le},array:ee=>{var Le=Tt(ee.length);return H.set(ee,Le),Le}};r=s["_"+r];var R=[],A=0;if(p)for(var V=0;V<p.length;V++){var de=b[d[V]];de?(A===0&&(A=hn()),R[V]=de(p[V])):R[V]=p[V]}return d=r(...R),d=function(ee){return A!==0&&fn(A),c==="string"?ee?ce(q,ee):"":c==="boolean"?!!ee:ee}(d)},Bn=0,jn=(r,c)=>(c=c==1?Tt(r.length):Vo(r.length),r.subarray||r.slice||(r=new Uint8Array(r)),q.set(r,c),c),It,Jo=[],ht,Bt=r=>{It.delete(ht.get(r)),ht.set(r,null),Jo.push(r)},Wn=(r,c)=>{if(!It){It=new WeakMap;var d=ht.length;if(It)for(var p=0;p<0+d;p++){var b=ht.get(p);b&&It.set(b,p)}}if(d=It.get(r)||0)return d;if(Jo.length)d=Jo.pop();else{try{ht.grow(1)}catch(V){throw V instanceof RangeError?"Unable to grow wasm table. Set ALLOW_TABLE_GROWTH.":V}d=ht.length-1}try{ht.set(d,r)}catch(V){if(!(V instanceof TypeError))throw V;if(typeof WebAssembly.Function=="function"){p=WebAssembly.Function,b={i:"i32",j:"i64",f:"f32",d:"f64",e:"externref",p:"i32"};for(var R={parameters:[],results:c[0]=="v"?[]:[b[c[0]]]},A=1;A<c.length;++A)R.parameters.push(b[c[A]]);c=new p(R,r)}else{for(p=[1],b=c.slice(0,1),c=c.slice(1),R={i:127,p:127,j:126,f:125,d:124,e:111},p.push(96),A=c.length,128>A?p.push(A):p.push(A%128|128,A>>7),A=0;A<c.length;++A)p.push(R[c[A]]);b=="v"?p.push(0):p.push(1,R[b]),c=[0,97,115,109,1,0,0,0,1],b=p.length,128>b?c.push(b):c.push(b%128|128,b>>7),c.push(...p),c.push(2,7,1,1,101,1,102,0,0,7,5,1,1,102,0,0),c=new WebAssembly.Module(new Uint8Array(c)),c=new WebAssembly.Instance(c,{e:{f:r}}).exports.f}ht.set(d,c)}return It.set(r,d),d};[44].forEach(r=>{ln[r]=new U(r),ln[r].stack="<generic error, no stack>"}),st=Array(4096),cn(Z,"/"),Ye("/tmp"),Ye("/home"),Ye("/home/web_user"),function(){Ye("/dev"),We(259,{read:()=>0,write:(p,b,R,A)=>A}),vt("/dev/null",259),Cn(1280,Uo),Cn(1536,qo),vt("/dev/tty",1280),vt("/dev/tty1",1536);var r=new Uint8Array(1024),c=0,d=()=>(c===0&&(c=qe(r).byteLength),r[--c]);dn("random",d),dn("urandom",d),Ye("/dev/shm"),Ye("/dev/shm/tmp")}(),function(){Ye("/proc");var r=Ye("/proc/self");Ye("/proc/self/fd"),cn({Qa(){var c=D(r,"fd",16895,73);return c.Fa={lookup(d,p){var b=ve(+p);return d={parent:null,Qa:{sb:"fake"},Fa:{readlink:()=>b.path}},d.parent=d}},c}},"/proc/self/fd")}();var Qc={a:(r,c,d,p)=>{Ae(`Assertion failed: ${r?ce(q,r):""}, at: `+[c?c?ce(q,c):"":"unknown filename",d,p?p?ce(q,p):"":"unknown function"])},h:function(r,c){try{return r=r?ce(q,r):"",Pn(r,c),0}catch(d){if(typeof Ee>"u"||d.name!=="ErrnoError")throw d;return-d.Ja}},H:function(r,c,d){try{if(c=c?ce(q,c):"",c=Mt(r,c),d&-8)return-28;var p=Ce(c,{Ra:!0}).node;return p?(r="",d&4&&(r+="r"),d&2&&(r+="w"),d&1&&(r+="x"),r&&se(p,r)?-2:0):-44}catch(b){if(typeof Ee>"u"||b.name!=="ErrnoError")throw b;return-b.Ja}},i:function(r,c){try{var d=ve(r);return Pn(d.node,c),0}catch(p){if(typeof Ee>"u"||p.name!=="ErrnoError")throw p;return-p.Ja}},g:function(r){try{var c=ve(r).node,d=typeof c=="string"?Ce(c,{Ra:!0}).node:c;if(!d.Fa.Na)throw new U(63);return d.Fa.Na(d,{timestamp:Date.now()}),0}catch(p){if(typeof Ee>"u"||p.name!=="ErrnoError")throw p;return-p.Ja}},b:function(r,c,d){Xn=d;try{var p=ve(r);switch(c){case 0:var b=Hn();if(0>b)break;for(;Ot[b];)b++;return At(p,b).fd;case 1:case 2:return 0;case 3:return p.flags;case 4:return b=Hn(),p.flags|=b,0;case 12:return b=Hn(),N[b+0>>1]=2,0;case 13:case 14:return 0}return-28}catch(R){if(typeof Ee>"u"||R.name!=="ErrnoError")throw R;return-R.Ja}},f:function(r,c){try{var d=ve(r);return Gn(un,d.path,c)}catch(p){if(typeof Ee>"u"||p.name!=="ErrnoError")throw p;return-p.Ja}},n:function(r,c,d){c=mn(c,d);try{if(isNaN(c))return 61;var p=ve(r);if(!(p.flags&2097155))throw new U(28);return ka(p.node,c),0}catch(b){if(typeof Ee>"u"||b.name!=="ErrnoError")throw b;return-b.Ja}},C:function(r,c){try{if(c===0)return-28;var d=ot("/")+1;return c<d?-68:(Ge("/",q,r,c),d)}catch(p){if(typeof Ee>"u"||p.name!=="ErrnoError")throw p;return-p.Ja}},F:function(r,c){try{return r=r?ce(q,r):"",Gn(Ia,r,c)}catch(d){if(typeof Ee>"u"||d.name!=="ErrnoError")throw d;return-d.Ja}},z:function(r,c,d){try{return c=c?ce(q,c):"",c=Mt(r,c),c=Ve(c),c[c.length-1]==="/"&&(c=c.substr(0,c.length-1)),Ye(c,d),0}catch(p){if(typeof Ee>"u"||p.name!=="ErrnoError")throw p;return-p.Ja}},E:function(r,c,d,p){try{c=c?ce(q,c):"";var b=p&256;return c=Mt(r,c,p&4096),Gn(b?Ia:un,c,d)}catch(R){if(typeof Ee>"u"||R.name!=="ErrnoError")throw R;return-R.Ja}},x:function(r,c,d,p){Xn=p;try{c=c?ce(q,c):"",c=Mt(r,c);var b=p?Hn():0;return Ht(c,d,b).fd}catch(R){if(typeof Ee>"u"||R.name!=="ErrnoError")throw R;return-R.Ja}},v:function(r,c,d,p){try{if(c=c?ce(q,c):"",c=Mt(r,c),0>=p)return-28;var b=Ma(c),R=Math.min(p,ot(b)),A=H[d+R];return Ge(b,q,d,p+1),H[d+R]=A,R}catch(V){if(typeof Ee>"u"||V.name!=="ErrnoError")throw V;return-V.Ja}},u:function(r){try{return r=r?ce(q,r):"",Oa(r),0}catch(c){if(typeof Ee>"u"||c.name!=="ErrnoError")throw c;return-c.Ja}},G:function(r,c){try{return r=r?ce(q,r):"",Gn(un,r,c)}catch(d){if(typeof Ee>"u"||d.name!=="ErrnoError")throw d;return-d.Ja}},r:function(r,c,d){try{return c=c?ce(q,c):"",c=Mt(r,c),d===0?Aa(c):d===512?Oa(c):Ae("Invalid flags passed to unlinkat"),0}catch(p){if(typeof Ee>"u"||p.name!=="ErrnoError")throw p;return-p.Ja}},q:function(r,c,d){try{if(c=c?ce(q,c):"",c=Mt(r,c,!0),d){var p=F[d>>2]+4294967296*C[d+4>>2],b=C[d+8>>2];R=1e3*p+b/1e6,d+=16,p=F[d>>2]+4294967296*C[d+4>>2],b=C[d+8>>2],A=1e3*p+b/1e6}else var R=Date.now(),A=R;r=R;var V=Ce(c,{Ra:!0}).node;return V.Fa.Na(V,{timestamp:Math.max(r,A)}),0}catch(de){if(typeof Ee>"u"||de.name!=="ErrnoError")throw de;return-de.Ja}},l:function(r,c,d){r=new Date(1e3*mn(r,c)),C[d>>2]=r.getSeconds(),C[d+4>>2]=r.getMinutes(),C[d+8>>2]=r.getHours(),C[d+12>>2]=r.getDate(),C[d+16>>2]=r.getMonth(),C[d+20>>2]=r.getFullYear()-1900,C[d+24>>2]=r.getDay(),c=r.getFullYear(),C[d+28>>2]=(c%4!==0||c%100===0&&c%400!==0?Vc:Jc)[r.getMonth()]+r.getDate()-1|0,C[d+36>>2]=-(60*r.getTimezoneOffset()),c=new Date(r.getFullYear(),6,1).getTimezoneOffset();var p=new Date(r.getFullYear(),0,1).getTimezoneOffset();C[d+32>>2]=(c!=p&&r.getTimezoneOffset()==Math.min(p,c))|0},j:function(r,c,d,p,b,R,A,V){b=mn(b,R);try{if(isNaN(b))return 61;var de=ve(p);if(c&2&&!(d&2)&&(de.flags&2097155)!==2)throw new U(2);if((de.flags&2097155)===1)throw new U(2);if(!de.Ga.ab)throw new U(43);var ee=de.Ga.ab(de,r,b,c,d),Le=ee.Cb;return C[A>>2]=ee.tb,F[V>>2]=Le,0}catch(Me){if(typeof Ee>"u"||Me.name!=="ErrnoError")throw Me;return-Me.Ja}},k:function(r,c,d,p,b,R,A){R=mn(R,A);try{var V=ve(b);if(d&2){if((V.node.mode&61440)!==32768)throw new U(43);if(!(p&2)){var de=q.slice(r,r+c);V.Ga.bb&&V.Ga.bb(V,de,R,c,p)}}}catch(ee){if(typeof Ee>"u"||ee.name!=="ErrnoError")throw ee;return-ee.Ja}},y:(r,c,d,p)=>{var b=new Date().getFullYear(),R=new Date(b,0,1).getTimezoneOffset();b=new Date(b,6,1).getTimezoneOffset(),F[r>>2]=60*Math.max(R,b),C[c>>2]=+(R!=b),c=A=>{var V=Math.abs(A);return`UTC${0<=A?"-":"+"}${String(Math.floor(V/60)).padStart(2,"0")}${String(V%60).padStart(2,"0")}`},r=c(R),c=c(b),b<R?(Ge(r,q,d,17),Ge(c,q,p,17)):(Ge(r,q,p,17),Ge(c,q,d,17))},d:()=>Date.now(),s:()=>2147483648,c:()=>performance.now(),o:r=>{var c=q.length;if(r>>>=0,2147483648<r)return!1;for(var d=1;4>=d;d*=2){var p=c*(1+.2/d);p=Math.min(p,r+100663296);var b=Math;p=Math.max(r,p);e:{b=(b.min.call(b,2147483648,p+(65536-p%65536)%65536)-$.buffer.byteLength+65535)/65536;try{$.grow(b),X();var R=1;break e}catch{}R=void 0}if(R)return!0}return!1},A:(r,c)=>{var d=0;return Ua().forEach((p,b)=>{var R=c+d;for(b=F[r+4*b>>2]=R,R=0;R<p.length;++R)H[b++]=p.charCodeAt(R);H[b]=0,d+=p.length+1}),0},B:(r,c)=>{var d=Ua();F[r>>2]=d.length;var p=0;return d.forEach(b=>p+=b.length+1),F[c>>2]=p,0},e:function(r){try{var c=ve(r);return Bo(c),0}catch(d){if(typeof Ee>"u"||d.name!=="ErrnoError")throw d;return d.Ja}},p:function(r,c){try{var d=ve(r);return H[c]=d.tty?2:B(d.mode)?3:(d.mode&61440)===40960?7:4,N[c+2>>1]=0,ie=[0,(Y=0,1<=+Math.abs(Y)?0<Y?+Math.floor(Y/4294967296)>>>0:~~+Math.ceil((Y-+(~~Y>>>0))/4294967296)>>>0:0)],C[c+8>>2]=ie[0],C[c+12>>2]=ie[1],ie=[0,(Y=0,1<=+Math.abs(Y)?0<Y?+Math.floor(Y/4294967296)>>>0:~~+Math.ceil((Y-+(~~Y>>>0))/4294967296)>>>0:0)],C[c+16>>2]=ie[0],C[c+20>>2]=ie[1],0}catch(p){if(typeof Ee>"u"||p.name!=="ErrnoError")throw p;return p.Ja}},w:function(r,c,d,p){try{e:{var b=ve(r);r=c;for(var R,A=c=0;A<d;A++){var V=F[r>>2],de=F[r+4>>2];r+=8;var ee=Ca(b,H,V,de,R);if(0>ee){var Le=-1;break e}if(c+=ee,ee<de)break;typeof R<"u"&&(R+=ee)}Le=c}return F[p>>2]=Le,0}catch(Me){if(typeof Ee>"u"||Me.name!=="ErrnoError")throw Me;return Me.Ja}},m:function(r,c,d,p,b){c=mn(c,d);try{if(isNaN(c))return 61;var R=ve(r);return Fa(R,c,p),ie=[R.position>>>0,(Y=R.position,1<=+Math.abs(Y)?0<Y?+Math.floor(Y/4294967296)>>>0:~~+Math.ceil((Y-+(~~Y>>>0))/4294967296)>>>0:0)],C[b>>2]=ie[0],C[b+4>>2]=ie[1],R.gb&&c===0&&p===0&&(R.gb=null),0}catch(A){if(typeof Ee>"u"||A.name!=="ErrnoError")throw A;return A.Ja}},D:function(r){try{var c=ve(r);return c.Ga?.fsync?c.Ga.fsync(c):0}catch(d){if(typeof Ee>"u"||d.name!=="ErrnoError")throw d;return d.Ja}},t:function(r,c,d,p){try{e:{var b=ve(r);r=c;for(var R,A=c=0;A<d;A++){var V=F[r>>2],de=F[r+4>>2];r+=8;var ee=Da(b,H,V,de,R);if(0>ee){var Le=-1;break e}c+=ee,typeof R<"u"&&(R+=ee)}Le=c}return F[p>>2]=Le,0}catch(Me){if(typeof Ee>"u"||Me.name!=="ErrnoError")throw Me;return Me.Ja}}},z=function(){function r(d){return z=d.exports,$=z.I,X(),ht=z.K,re.unshift(z.J),xe--,s.monitorRunDependencies?.(xe),xe==0&&(lt!==null&&(clearInterval(lt),lt=null),Se&&(d=Se,Se=null,d())),z}var c={a:Qc};if(xe++,s.monitorRunDependencies?.(xe),s.instantiateWasm)try{return s.instantiateWasm(c,r)}catch(d){return O(`Module.instantiateWasm callback failed with error: ${d}`),!1}return Re||(Re=oe("sql-wasm.wasm")?"sql-wasm.wasm":s.locateFile?s.locateFile("sql-wasm.wasm",_):_+"sql-wasm.wasm"),he(c,function(d){r(d.instance)}),{}}();s._sqlite3_free=r=>(s._sqlite3_free=z.L)(r),s._sqlite3_value_text=r=>(s._sqlite3_value_text=z.M)(r),s._sqlite3_prepare_v2=(r,c,d,p,b)=>(s._sqlite3_prepare_v2=z.N)(r,c,d,p,b),s._sqlite3_step=r=>(s._sqlite3_step=z.O)(r),s._sqlite3_reset=r=>(s._sqlite3_reset=z.P)(r),s._sqlite3_exec=(r,c,d,p,b)=>(s._sqlite3_exec=z.Q)(r,c,d,p,b),s._sqlite3_finalize=r=>(s._sqlite3_finalize=z.R)(r),s._sqlite3_column_name=(r,c)=>(s._sqlite3_column_name=z.S)(r,c),s._sqlite3_column_text=(r,c)=>(s._sqlite3_column_text=z.T)(r,c),s._sqlite3_column_type=(r,c)=>(s._sqlite3_column_type=z.U)(r,c),s._sqlite3_errmsg=r=>(s._sqlite3_errmsg=z.V)(r),s._sqlite3_clear_bindings=r=>(s._sqlite3_clear_bindings=z.W)(r),s._sqlite3_value_blob=r=>(s._sqlite3_value_blob=z.X)(r),s._sqlite3_value_bytes=r=>(s._sqlite3_value_bytes=z.Y)(r),s._sqlite3_value_double=r=>(s._sqlite3_value_double=z.Z)(r),s._sqlite3_value_int=r=>(s._sqlite3_value_int=z._)(r),s._sqlite3_value_type=r=>(s._sqlite3_value_type=z.$)(r),s._sqlite3_result_blob=(r,c,d,p)=>(s._sqlite3_result_blob=z.aa)(r,c,d,p),s._sqlite3_result_double=(r,c)=>(s._sqlite3_result_double=z.ba)(r,c),s._sqlite3_result_error=(r,c,d)=>(s._sqlite3_result_error=z.ca)(r,c,d),s._sqlite3_result_int=(r,c)=>(s._sqlite3_result_int=z.da)(r,c),s._sqlite3_result_int64=(r,c,d)=>(s._sqlite3_result_int64=z.ea)(r,c,d),s._sqlite3_result_null=r=>(s._sqlite3_result_null=z.fa)(r),s._sqlite3_result_text=(r,c,d,p)=>(s._sqlite3_result_text=z.ga)(r,c,d,p),s._sqlite3_aggregate_context=(r,c)=>(s._sqlite3_aggregate_context=z.ha)(r,c),s._sqlite3_column_count=r=>(s._sqlite3_column_count=z.ia)(r),s._sqlite3_data_count=r=>(s._sqlite3_data_count=z.ja)(r),s._sqlite3_column_blob=(r,c)=>(s._sqlite3_column_blob=z.ka)(r,c),s._sqlite3_column_bytes=(r,c)=>(s._sqlite3_column_bytes=z.la)(r,c),s._sqlite3_column_double=(r,c)=>(s._sqlite3_column_double=z.ma)(r,c),s._sqlite3_bind_blob=(r,c,d,p,b)=>(s._sqlite3_bind_blob=z.na)(r,c,d,p,b),s._sqlite3_bind_double=(r,c,d)=>(s._sqlite3_bind_double=z.oa)(r,c,d),s._sqlite3_bind_int=(r,c,d)=>(s._sqlite3_bind_int=z.pa)(r,c,d),s._sqlite3_bind_text=(r,c,d,p,b)=>(s._sqlite3_bind_text=z.qa)(r,c,d,p,b),s._sqlite3_bind_parameter_index=(r,c)=>(s._sqlite3_bind_parameter_index=z.ra)(r,c),s._sqlite3_sql=r=>(s._sqlite3_sql=z.sa)(r),s._sqlite3_normalized_sql=r=>(s._sqlite3_normalized_sql=z.ta)(r),s._sqlite3_changes=r=>(s._sqlite3_changes=z.ua)(r),s._sqlite3_close_v2=r=>(s._sqlite3_close_v2=z.va)(r),s._sqlite3_create_function_v2=(r,c,d,p,b,R,A,V,de)=>(s._sqlite3_create_function_v2=z.wa)(r,c,d,p,b,R,A,V,de),s._sqlite3_open=(r,c)=>(s._sqlite3_open=z.xa)(r,c);var Vo=s._malloc=r=>(Vo=s._malloc=z.ya)(r),Yn=s._free=r=>(Yn=s._free=z.za)(r);s._RegisterExtensionFunctions=r=>(s._RegisterExtensionFunctions=z.Aa)(r);var qa=(r,c)=>(qa=z.Ba)(r,c),fn=r=>(fn=z.Ca)(r),Tt=r=>(Tt=z.Da)(r),hn=()=>(hn=z.Ea)();s.stackSave=()=>hn(),s.stackRestore=r=>fn(r),s.stackAlloc=r=>Tt(r),s.cwrap=(r,c,d,p)=>{var b=!d||d.every(R=>R==="number"||R==="boolean");return c!=="string"&&b&&!p?s["_"+r]:(...R)=>Kc(r,c,d,R)},s.addFunction=Wn,s.removeFunction=Bt,s.UTF8ToString=dt,s.ALLOC_NORMAL=Bn,s.allocate=jn,s.allocateUTF8OnStack=zo;var zn;Se=function r(){zn||Pa(),zn||(Se=r)};function Pa(){function r(){if(!zn&&(zn=!0,s.calledRun=!0,!J)){if(s.noFSInit||xa||(xa=!0,s.stdin=s.stdin,s.stdout=s.stdout,s.stderr=s.stderr,s.stdin?dn("stdin",s.stdin):Ho("/dev/tty","/dev/stdin"),s.stdout?dn("stdout",null,s.stdout):Ho("/dev/tty","/dev/stdout"),s.stderr?dn("stderr",null,s.stderr):Ho("/dev/tty1","/dev/stderr"),Ht("/dev/stdin",0),Ht("/dev/stdout",1),Ht("/dev/stderr",1)),Un=!1,nt(re),s.onRuntimeInitialized?.(),s.postRun)for(typeof s.postRun=="function"&&(s.postRun=[s.postRun]);s.postRun.length;){var c=s.postRun.shift();ge.unshift(c)}nt(ge)}}if(!(0<xe)){if(s.preRun)for(typeof s.preRun=="function"&&(s.preRun=[s.preRun]);s.preRun.length;)je();nt(Q),0<xe||(s.setStatus?(s.setStatus("Running..."),setTimeout(function(){setTimeout(function(){s.setStatus("")},1),r()},1)):r())}}if(s.preInit)for(typeof s.preInit=="function"&&(s.preInit=[s.preInit]);0<s.preInit.length;)s.preInit.pop()();return Pa(),o}),Kn)};typeof Zn=="object"&&typeof Ft=="object"?(Ft.exports=Qn,Ft.exports.default=Qn):typeof define=="function"&&define.amd?define([],function(){return Qn}):typeof Zn=="object"&&(Zn.Module=Qn)});var Qo=G((lg,Ka)=>{"use strict";Ka.exports={version:"0.6.1",weightedFactors:{form:.35,h2h:.2,home:.1,attack:.2,defense:.15},weightedSlope:3,ensemble:{poisson:.4,elo:.2,weighted:.2,xg:.2,logistic:0},dixonColesRho:-.08,eloK:20,eloHomeAdvantage:65,eloInitial:1500,baseDrawRate:.26,shrinkageGames:3,decayHalfLifeDays:180,h2hGoalsWeight:.15,maxGoals:10,bivariateLambda3:.1,minXgSample:5,minCalibrationSample:300,minLearningSample:60,holdoutFraction:.3,minLogisticSample:200,logisticL2:1,bankroll:100,kellyFraction:.25,maxStakePct:.05,minValueConfidence:60,minEdge:.02,maxOverround:.08,maxBetsPerDay:5,maxDailyStakePct:.15,minTeamSample:5,minStatsSample:3}});var me=G((cg,Za)=>{"use strict";var Zo="hf-settings";function Qa(){try{return JSON.parse(localStorage.getItem(Zo)||"{}")}catch{return{}}}var pt=Qa(),at={standalone:!0,root:"",timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC",provider:"sofascore",logLevel:"info",sofascore:{baseUrl:pt.baseUrl||"https://api.sofascore.com/api/v1"},http:{minIntervalMs:pt.intervalMs??450,retries:2,timeoutMs:15e3},collection:{historyDepth:pt.historyDepth??20,statsDepth:pt.statsDepth??10,h2hStatsDepth:5,coverageMode:pt.coverageMode==="selected"?"selected":"all",maxRequestsPerRun:85,maxStatsPerRun:25,teamHistoryMaxAgeDays:3,collectorBudget:Math.max(20,Math.min(500,Number(pt.collectorBudget)||150)),tournaments:Array.isArray(pt.tournaments)?pt.tournaments:[17,18,8,23,35,34,7,679,17015],maxMatches:pt.maxMatches??0,bootstrapSeasons:2},fallbackProvider:null,footballData:{competitions:[],minIntervalMs:6500},apiFootball:{leagues:[],minIntervalMs:6500},whatsapp:{enabled:!1,autoSend:!1},scheduler:{enabled:!1},model:Qo(),settingsKey:Zo};at.saveSettings=t=>{let e={...Qa(),...t};try{localStorage.setItem(Zo,JSON.stringify(e))}catch{}return e.baseUrl&&(at.sofascore.baseUrl=e.baseUrl),e.intervalMs!==void 0&&(at.http.minIntervalMs=e.intervalMs),e.historyDepth!==void 0&&(at.collection.historyDepth=e.historyDepth),e.statsDepth!==void 0&&(at.collection.statsDepth=e.statsDepth),e.coverageMode&&(at.collection.coverageMode=e.coverageMode==="selected"?"selected":"all"),e.collectorBudget&&(at.collection.collectorBudget=Math.max(20,Math.min(500,Number(e.collectorBudget)||150))),e.tournaments&&(at.collection.tournaments=e.tournaments),e.maxMatches!==void 0&&(at.collection.maxMatches=e.maxMatches),e};Za.exports=at});var er=G((ug,Ru)=>{Ru.exports=`-- HTML_FORECASTER \u2013 esquema SQLite (MVP). Compatible en lo esencial con PostgreSQL.\r
--- Los IDs son texto con prefijo de proveedor ("sofascore:44") para permitir\r
--- varias fuentes de datos sin colisiones.\r
-\r
-CREATE TABLE IF NOT EXISTS tournaments (\r
-  id            TEXT PRIMARY KEY,\r
-  provider      TEXT NOT NULL,\r
-  name          TEXT NOT NULL,\r
-  category      TEXT,\r
-  updated_at    INTEGER NOT NULL\r
-);\r
-\r
-CREATE TABLE IF NOT EXISTS teams (\r
-  id            TEXT PRIMARY KEY,\r
-  provider      TEXT NOT NULL,\r
-  name          TEXT NOT NULL,\r
-  short_name    TEXT,\r
-  country       TEXT,\r
-  updated_at    INTEGER NOT NULL\r
-);\r
-\r
-CREATE TABLE IF NOT EXISTS matches (\r
-  id              TEXT PRIMARY KEY,\r
-  provider        TEXT NOT NULL,\r
-  provider_ref    TEXT,               -- id alternativo (p. ej. customId de Sofascore para H2H)\r
-  tournament_id   TEXT REFERENCES tournaments(id),\r
-  tournament_name TEXT,\r
-  season_id       TEXT,\r
-  round           TEXT,\r
-  start_time      INTEGER NOT NULL,   -- unix segundos\r
-  status          TEXT NOT NULL,      -- notstarted | inprogress | finished | postponed | canceled | unknown\r
-  home_team_id    TEXT NOT NULL REFERENCES teams(id),\r
-  away_team_id    TEXT NOT NULL REFERENCES teams(id),\r
-  home_goals      INTEGER,            -- marcador a 90' (tiempo reglamentario)\r
-  away_goals      INTEGER,\r
-  home_goals_ht   INTEGER,\r
-  away_goals_ht   INTEGER,\r
-  updated_at      INTEGER NOT NULL\r
-);\r
-CREATE INDEX IF NOT EXISTS idx_matches_time ON matches(start_time);\r
-CREATE INDEX IF NOT EXISTS idx_matches_home ON matches(home_team_id, start_time);\r
-CREATE INDEX IF NOT EXISTS idx_matches_away ON matches(away_team_id, start_time);\r
-\r
--- available = 0 significa "el proveedor no tiene estad\xEDsticas" (no se reintenta)\r
-CREATE TABLE IF NOT EXISTS match_stats (\r
-  match_id        TEXT PRIMARY KEY REFERENCES matches(id),\r
-  available       INTEGER NOT NULL,\r
-  home_corners    INTEGER, away_corners    INTEGER,\r
-  home_yellow     INTEGER, away_yellow     INTEGER,\r
-  home_red        INTEGER, away_red        INTEGER,\r
-  home_shots      INTEGER, away_shots      INTEGER,\r
-  home_sot        INTEGER, away_sot        INTEGER,\r
-  home_possession REAL,    away_possession REAL,\r
-  home_fouls      INTEGER, away_fouls      INTEGER,\r
-  home_xg         REAL,    away_xg         REAL,\r
-  fetched_at      INTEGER NOT NULL\r
-);\r
-\r
-CREATE TABLE IF NOT EXISTS match_incidents (\r
-  match_id   TEXT NOT NULL REFERENCES matches(id),\r
-  type       TEXT NOT NULL,        -- goal | red_card | yellow_card | penalty_miss | substitution\r
-  minute     INTEGER,\r
-  side       TEXT,                 -- home | away\r
-  player     TEXT,\r
-  detail     TEXT\r
-);\r
-CREATE INDEX IF NOT EXISTS idx_incidents_match ON match_incidents(match_id);\r
-\r
-CREATE TABLE IF NOT EXISTS h2h_links (\r
-  match_id      TEXT NOT NULL,     -- partido programado\r
-  h2h_match_id  TEXT NOT NULL,     -- enfrentamiento hist\xF3rico\r
-  PRIMARY KEY (match_id, h2h_match_id)\r
-);\r
-\r
-CREATE TABLE IF NOT EXISTS standings (\r
-  tournament_id TEXT NOT NULL,\r
-  season_id     TEXT NOT NULL,\r
-  team_id       TEXT NOT NULL,\r
-  position      INTEGER, points INTEGER, played INTEGER,\r
-  wins INTEGER, draws INTEGER, losses INTEGER,\r
-  goals_for INTEGER, goals_against INTEGER,\r
-  updated_at    INTEGER NOT NULL,\r
-  PRIMARY KEY (tournament_id, season_id, team_id)\r
-);\r
-\r
-CREATE TABLE IF NOT EXISTS odds (\r
-  match_id   TEXT NOT NULL,\r
-  market     TEXT NOT NULL,        -- 1X2 | DC | OU | BTTS\r
-  selection  TEXT NOT NULL,        -- 1 | X | 2 | 1X | over | yes ...\r
-  line       REAL NOT NULL DEFAULT 0,\r
-  decimal_odds REAL NOT NULL,      -- cuota actual (\xFAltima captura)\r
-  opening_odds REAL,              -- cuota de apertura (primera captura)\r
-  closing_odds REAL,              -- cuota de cierre (captura al iniciar/terminar partido)\r
-  opening_fetched_at INTEGER,      -- cu\xE1ndo se captur\xF3 la apertura\r
-  closing_fetched_at INTEGER,     -- cu\xE1ndo se captur\xF3 el cierre\r
-  source     TEXT,\r
-  fetched_at INTEGER NOT NULL,\r
-  PRIMARY KEY (match_id, market, selection, line)\r
-);\r
-\r
--- Instant\xE1nea completa de cada pron\xF3stico (trazabilidad total)\r
-CREATE TABLE IF NOT EXISTS forecasts (\r
-  id              INTEGER PRIMARY KEY AUTOINCREMENT,\r
-  match_id        TEXT NOT NULL REFERENCES matches(id),\r
-  created_at      INTEGER NOT NULL,\r
-  model_version   TEXT NOT NULL,\r
-  params_json     TEXT NOT NULL,\r
-  inputs_json     TEXT NOT NULL,     -- datos de entrada (medias, muestras, Elo...)\r
-  output_json     TEXT NOT NULL,     -- probabilidades, matriz, explicaci\xF3n\r
-  quality_json    TEXT NOT NULL,\r
-  post_analysis_json TEXT,           -- an\xE1lisis tras el partido (por qu\xE9 fall\xF3)\r
-  is_latest       INTEGER NOT NULL DEFAULT 1\r
-);\r
-CREATE INDEX IF NOT EXISTS idx_forecasts_match ON forecasts(match_id, is_latest);\r
-\r
--- Una fila por evento binario pronosticado (base de m\xE9tricas)\r
-CREATE TABLE IF NOT EXISTS predictions (\r
-  id            INTEGER PRIMARY KEY AUTOINCREMENT,\r
-  forecast_id   INTEGER NOT NULL REFERENCES forecasts(id),\r
-  match_id      TEXT NOT NULL REFERENCES matches(id),\r
-  market        TEXT NOT NULL,      -- 1X2 | DC | OU | BTTS | CORNERS | CARDS | TEAM_OU\r
-  selection     TEXT NOT NULL,\r
-  line          REAL NOT NULL DEFAULT 0,\r
-  probability   REAL NOT NULL,\r
-  components_json TEXT,             -- probabilidad de cada submodelo\r
-  odds          REAL,\r
-  is_pick       INTEGER NOT NULL DEFAULT 0,\r
-  outcome       INTEGER,            -- 1 ocurri\xF3, 0 no, NULL pendiente\r
-  void          INTEGER NOT NULL DEFAULT 0,\r
-  settled_at    INTEGER,\r
-  created_at    INTEGER NOT NULL\r
-);\r
-CREATE INDEX IF NOT EXISTS idx_pred_match ON predictions(match_id);\r
-CREATE INDEX IF NOT EXISTS idx_pred_open ON predictions(outcome, void);\r
-\r
-CREATE TABLE IF NOT EXISTS model_params (\r
-  key         TEXT PRIMARY KEY,\r
-  value_json  TEXT NOT NULL,\r
-  sample_size INTEGER,\r
-  metric_json TEXT,\r
-  updated_at  INTEGER NOT NULL\r
-);\r
-\r
-CREATE TABLE IF NOT EXISTS model_params_history (\r
-  id          INTEGER PRIMARY KEY AUTOINCREMENT,\r
-  key         TEXT NOT NULL,\r
-  value_json  TEXT NOT NULL,\r
-  sample_size INTEGER,\r
-  metric_json TEXT,\r
-  created_at  INTEGER NOT NULL\r
-);\r
-\r
-CREATE TABLE IF NOT EXISTS collection_runs (\r
-  id          INTEGER PRIMARY KEY AUTOINCREMENT,\r
-  kind        TEXT NOT NULL,\r
-  target_date TEXT,\r
-  started_at  INTEGER NOT NULL,\r
-  finished_at INTEGER,\r
-  status      TEXT NOT NULL,\r
-  requests    INTEGER,\r
-  summary_json TEXT,\r
-  error       TEXT\r
-);\r
-\r
--- ===================== Tablas de la especificaci\xF3n Enterprise =====================\r
-\r
--- Instant\xE1neas de Elo (general, ofensivo, defensivo, local y visitante)\r
-CREATE TABLE IF NOT EXISTS elo_ratings (\r
-  id            INTEGER PRIMARY KEY AUTOINCREMENT,\r
-  team_id       TEXT NOT NULL REFERENCES teams(id),\r
-  elo_overall   REAL NOT NULL,\r
-  elo_attack    REAL NOT NULL,\r
-  elo_defense   REAL NOT NULL,\r
-  elo_home      REAL,\r
-  elo_away      REAL,\r
-  games         INTEGER NOT NULL,\r
-  calculated_at INTEGER NOT NULL\r
-);\r
-CREATE INDEX IF NOT EXISTS idx_elo_team ON elo_ratings(team_id, calculated_at);\r
-\r
--- Probabilidades 1X2 de cada modelo individual por pron\xF3stico (comparador de modelos)\r
-CREATE TABLE IF NOT EXISTS model_predictions (\r
-  id                  INTEGER PRIMARY KEY AUTOINCREMENT,\r
-  forecast_id         INTEGER NOT NULL REFERENCES forecasts(id),\r
-  match_id            TEXT NOT NULL REFERENCES matches(id),\r
-  model_name          TEXT NOT NULL,\r
-  home_probability    REAL NOT NULL,\r
-  draw_probability    REAL NOT NULL,\r
-  away_probability    REAL NOT NULL,\r
-  expected_home_goals REAL,\r
-  expected_away_goals REAL,\r
-  generated_at        INTEGER NOT NULL\r
-);\r
-CREATE INDEX IF NOT EXISTS idx_modelpred_match ON model_predictions(match_id);\r
-\r
--- Apuestas de valor detectadas en el momento del pron\xF3stico (antes del partido)\r
-CREATE TABLE IF NOT EXISTS value_bets (\r
-  id                    INTEGER PRIMARY KEY AUTOINCREMENT,\r
-  forecast_id           INTEGER NOT NULL REFERENCES forecasts(id),\r
-  match_id              TEXT NOT NULL REFERENCES matches(id),\r
-  market                TEXT NOT NULL,\r
-  selection             TEXT NOT NULL,\r
-  line                  REAL NOT NULL DEFAULT 0,\r
-  odds                  REAL NOT NULL,\r
-  closing_odds REAL,                -- cuota de cierre (si disponible)\r
-  model_probability     REAL NOT NULL,\r
-  bookmaker_probability REAL NOT NULL,\r
-  closing_implied_no_vig REAL,      -- probabilidad impl\xEDcita sin margen del cierre\r
-  edge_percent          REAL NOT NULL,\r
-  expected_value        REAL NOT NULL,\r
-  kelly_fraction        REAL NOT NULL,\r
-  stake                 REAL NOT NULL,\r
-  confidence_score      REAL NOT NULL,\r
-  accepted              INTEGER NOT NULL,      -- 1 recomendada, 0 descartada\r
-  discard_reason        TEXT,\r
-  clv REAL,                  -- Closing Line Value (cierre - apertura)\r
-  outcome               INTEGER,\r
-  profit                REAL,\r
-  created_at            INTEGER NOT NULL\r
-);\r
-CREATE INDEX IF NOT EXISTS idx_value_match ON value_bets(match_id);\r
-\r
--- Apuestas en vivo (live betting) - entradas realizadas durante el partido\r
-CREATE TABLE IF NOT EXISTS live_bets (\r
-  id                    INTEGER PRIMARY KEY AUTOINCREMENT,\r
-  match_id              TEXT NOT NULL REFERENCES matches(id),\r
-  market                TEXT NOT NULL,        -- 1X2 | DC | OU | BTTS | CORNERS | CARDS | TEAM_OU\r
-  selection             TEXT NOT NULL,        -- 1 | X | 2 | 1X | over | yes | home | away ...\r
-  line                  REAL NOT NULL DEFAULT 0,\r
-  odds                  REAL NOT NULL,        -- cuota en el momento de la apuesta\r
-  live_odds REAL,                             -- cuota actual del mercado (para seguimiento)\r
-  model_probability     REAL NOT NULL,        -- probabilidad del modelo en vivo en el momento\r
-  implied_probability   REAL NOT NULL,        -- 1/odds (probabilidad impl\xEDcita de la cuota)\r
-  edge_percent          REAL NOT NULL,\r
-  expected_value        REAL NOT NULL,\r
-  kelly_fraction        REAL NOT NULL,\r
-  stake                 REAL NOT NULL,\r
-  confidence_score      REAL NOT NULL,\r
-  minute                INTEGER NOT NULL,     -- minuto del partido cuando se apost\xF3\r
-  home_goals_at_bet     INTEGER,              -- marcador local al apostar\r
-  away_goals_at_bet     INTEGER,              -- marcador visitante al apostar\r
-  outcome               INTEGER,              -- 1 gan\xF3, 0 perdi\xF3, NULL pendiente\r
-  profit                REAL,\r
-  created_at            INTEGER NOT NULL,\r
-  settled_at            INTEGER\r
-);\r
-CREATE INDEX IF NOT EXISTS idx_livebet_match ON live_bets(match_id);\r
-CREATE INDEX IF NOT EXISTS idx_livebet_open ON live_bets(outcome, settled_at);\r
-\r
-CREATE TABLE IF NOT EXISTS calibration_results (\r
-  id          INTEGER PRIMARY KEY AUTOINCREMENT,\r
-  scope       TEXT NOT NULL,                 -- mercado o modelo\r
-  n           INTEGER NOT NULL,\r
-  brier_score REAL, logloss REAL, rps REAL, ece REAL, mce REAL, sharpness REAL,\r
-  method      TEXT,                          -- none | platt | isotonic\r
-  created_at  INTEGER NOT NULL\r
-);\r
-\r
-CREATE TABLE IF NOT EXISTS backtesting_results (\r
-  id           INTEGER PRIMARY KEY AUTOINCREMENT,\r
-  strategy     TEXT NOT NULL,\r
-  total_bets   INTEGER NOT NULL,\r
-  wins         INTEGER NOT NULL,\r
-  losses       INTEGER NOT NULL,\r
-  staked       REAL NOT NULL,\r
-  profit       REAL NOT NULL,\r
-  roi          REAL,\r
-  yield        REAL,\r
-  max_drawdown REAL,\r
-  created_at   INTEGER NOT NULL\r
-);\r
-\r
-CREATE TABLE IF NOT EXISTS ml_training_history (\r
-  id                INTEGER PRIMARY KEY AUTOINCREMENT,\r
-  model_name        TEXT NOT NULL,\r
-  training_samples  INTEGER NOT NULL,\r
-  validation_samples INTEGER NOT NULL,\r
-  accuracy          REAL,\r
-  logloss           REAL,\r
-  brier             REAL,\r
-  baseline_brier    REAL,\r
-  adopted           INTEGER NOT NULL,\r
-  reason            TEXT,\r
-  started_at        INTEGER NOT NULL,\r
-  finished_at       INTEGER NOT NULL\r
-);\r
-\r
--- Vistas\r
-CREATE VIEW IF NOT EXISTS recent_matches AS\r
-  SELECT m.*, ht.name AS home_name, at.name AS away_name FROM matches m\r
-  JOIN teams ht ON ht.id = m.home_team_id JOIN teams at ON at.id = m.away_team_id\r
-  ORDER BY m.start_time DESC;\r
-\r
-CREATE VIEW IF NOT EXISTS model_roi AS\r
-  SELECT strategy, AVG(roi) AS avg_roi, SUM(profit) AS total_profit, MAX(created_at) AS last_run\r
-  FROM backtesting_results GROUP BY strategy;\r
+`));if(!r){r=null;break e}Ke=Pt(r,!0)}r=Ke.shift()}return r},ib(r,c){c===null||c===10?(S(ce(r.output,0)),r.output=[]):c!=0&&r.output.push(c)},fsync(r){r.output&&0<r.output.length&&(S(ce(r.output,0)),r.output=[])},Lb(){return{Gb:25856,Ib:5,Fb:191,Hb:35387,Eb:[3,28,127,21,4,0,1,0,17,19,26,0,18,15,23,22,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}},Mb(){return 0},Nb(){return[24,80]}},qo={ib(r,c){c===null||c===10?(O(ce(r.output,0)),r.output=[]):c!=0&&r.output.push(c)},fsync(r){r.output&&0<r.output.length&&(O(ce(r.output,0)),r.output=[])}};function Dn(r,c){var d=r.Ha?r.Ha.length:0;d>=c||(c=Math.max(c,d*(1048576>d?2:1.125)>>>0),d!=0&&(c=Math.max(c,256)),d=r.Ha,r.Ha=new Uint8Array(c),0<r.La&&r.Ha.set(d.subarray(0,r.La),0))}var Z={Pa:null,Qa(){return Z.createNode(null,"/",16895,0)},createNode(r,c,d,p){if((d&61440)===24576||(d&61440)===4096)throw new U(63);return Z.Pa||(Z.Pa={dir:{node:{Oa:Z.Fa.Oa,Na:Z.Fa.Na,lookup:Z.Fa.lookup,$a:Z.Fa.$a,rename:Z.Fa.rename,unlink:Z.Fa.unlink,rmdir:Z.Fa.rmdir,readdir:Z.Fa.readdir,symlink:Z.Fa.symlink},stream:{Sa:Z.Ga.Sa}},file:{node:{Oa:Z.Fa.Oa,Na:Z.Fa.Na},stream:{Sa:Z.Ga.Sa,read:Z.Ga.read,write:Z.Ga.write,kb:Z.Ga.kb,ab:Z.Ga.ab,bb:Z.Ga.bb}},link:{node:{Oa:Z.Fa.Oa,Na:Z.Fa.Na,readlink:Z.Fa.readlink},stream:{}},ob:{node:{Oa:Z.Fa.Oa,Na:Z.Fa.Na},stream:qn}}),d=D(r,c,d,p),B(d.mode)?(d.Fa=Z.Pa.dir.node,d.Ga=Z.Pa.dir.stream,d.Ha={}):(d.mode&61440)===32768?(d.Fa=Z.Pa.file.node,d.Ga=Z.Pa.file.stream,d.La=0,d.Ha=null):(d.mode&61440)===40960?(d.Fa=Z.Pa.link.node,d.Ga=Z.Pa.link.stream):(d.mode&61440)===8192&&(d.Fa=Z.Pa.ob.node,d.Ga=Z.Pa.ob.stream),d.timestamp=Date.now(),r&&(r.Ha[c]=d,r.timestamp=d.timestamp),d},Kb(r){return r.Ha?r.Ha.subarray?r.Ha.subarray(0,r.La):new Uint8Array(r.Ha):new Uint8Array(0)},Fa:{Oa(r){var c={};return c.dev=(r.mode&61440)===8192?r.id:1,c.ino=r.id,c.mode=r.mode,c.nlink=1,c.uid=0,c.gid=0,c.rdev=r.rdev,B(r.mode)?c.size=4096:(r.mode&61440)===32768?c.size=r.La:(r.mode&61440)===40960?c.size=r.link.length:c.size=0,c.atime=new Date(r.timestamp),c.mtime=new Date(r.timestamp),c.ctime=new Date(r.timestamp),c.yb=4096,c.blocks=Math.ceil(c.size/c.yb),c},Na(r,c){if(c.mode!==void 0&&(r.mode=c.mode),c.timestamp!==void 0&&(r.timestamp=c.timestamp),c.size!==void 0&&(c=c.size,r.La!=c))if(c==0)r.Ha=null,r.La=0;else{var d=r.Ha;r.Ha=new Uint8Array(c),d&&r.Ha.set(d.subarray(0,Math.min(c,r.La))),r.La=c}},lookup(){throw ln[44]},$a(r,c,d,p){return Z.createNode(r,c,d,p)},rename(r,c,d){if(B(r.mode)){try{var p=I(c,d)}catch{}if(p)for(var b in p.Ha)throw new U(55)}delete r.parent.Ha[r.name],r.parent.timestamp=Date.now(),r.name=d,c.Ha[d]=r,c.timestamp=r.parent.timestamp},unlink(r,c){delete r.Ha[c],r.timestamp=Date.now()},rmdir(r,c){var d=I(r,c),p;for(p in d.Ha)throw new U(55);delete r.Ha[c],r.timestamp=Date.now()},readdir(r){var c=[".",".."],d;for(d of Object.keys(r.Ha))c.push(d);return c},symlink(r,c,d){return r=Z.createNode(r,c,41471,0),r.link=d,r},readlink(r){if((r.mode&61440)!==40960)throw new U(28);return r.link}},Ga:{read(r,c,d,p,b){var R=r.node.Ha;if(b>=r.node.La)return 0;if(r=Math.min(r.node.La-b,p),8<r&&R.subarray)c.set(R.subarray(b,b+r),d);else for(p=0;p<r;p++)c[d+p]=R[b+p];return r},write(r,c,d,p,b,R){if(c.buffer===H.buffer&&(R=!1),!p)return 0;if(r=r.node,r.timestamp=Date.now(),c.subarray&&(!r.Ha||r.Ha.subarray)){if(R)return r.Ha=c.subarray(d,d+p),r.La=p;if(r.La===0&&b===0)return r.Ha=c.slice(d,d+p),r.La=p;if(b+p<=r.La)return r.Ha.set(c.subarray(d,d+p),b),p}if(Dn(r,b+p),r.Ha.subarray&&c.subarray)r.Ha.set(c.subarray(d,d+p),b);else for(R=0;R<p;R++)r.Ha[b+R]=c[d+R];return r.La=Math.max(r.La,b+p),p},Sa(r,c,d){if(d===1?c+=r.position:d===2&&(r.node.mode&61440)===32768&&(c+=r.node.La),0>c)throw new U(28);return c},kb(r,c,d){Dn(r.node,c+d),r.node.La=Math.max(r.node.La,c+d)},ab(r,c,d,p,b){if((r.node.mode&61440)!==32768)throw new U(43);if(r=r.node.Ha,b&2||r.buffer!==H.buffer){if((0<d||d+c<r.length)&&(r.subarray?r=r.subarray(d,d+c):r=Array.prototype.slice.call(r,d,d+c)),d=!0,c=65536*Math.ceil(c/65536),(b=qa(65536,c))?(q.fill(0,b,b+c),c=b):c=0,!c)throw new U(48);H.set(r,c)}else d=!1,c=r.byteOffset;return{Cb:c,tb:d}},bb(r,c,d,p){return Z.Ga.write(r,c,0,p,d,!1),0}}},xn=(r,c)=>{var d=0;return r&&(d|=365),c&&(d|=146),d},rn=null,$n={},Ot=[],Po=1,st=null,Un=!0,U=class{constructor(r){this.name="ErrnoError",this.Ja=r}},ln={},Go=class{constructor(){this.Za={},this.node=null}get flags(){return this.Za.flags}set flags(r){this.Za.flags=r}get position(){return this.Za.position}set position(r){this.Za.position=r}},Xo=class{constructor(r,c,d,p){r||(r=this),this.parent=r,this.Qa=r.Qa,this.Ua=null,this.id=Po++,this.name=c,this.mode=d,this.Fa={},this.Ga={},this.rdev=p}get read(){return(this.mode&365)===365}set read(r){r?this.mode|=365:this.mode&=-366}get write(){return(this.mode&146)===146}set write(r){r?this.mode|=146:this.mode&=-147}};function Ce(r,c={}){if(r=wt(r),!r)return{path:"",node:null};if(c=Object.assign({pb:!0,jb:0},c),8<c.jb)throw new U(32);r=r.split("/").filter(A=>!!A);for(var d=rn,p="/",b=0;b<r.length;b++){var R=b===r.length-1;if(R&&c.parent)break;if(d=I(d,r[b]),p=Ve(p+"/"+r[b]),d.Ua&&(!R||R&&c.pb)&&(d=d.Ua.root),!R||c.Ra){for(R=0;(d.mode&61440)===40960;)if(d=Ma(p),p=wt(x(p),d),d=Ce(p,{jb:c.jb+1}).node,40<R++)throw new U(32)}}return{path:p,node:d}}function Gt(r){for(var c;;){if(r===r.parent)return r=r.Qa.sb,c?r[r.length-1]!=="/"?`${r}/${c}`:r+c:r;c=c?`${r.name}/${c}`:r.name,r=r.parent}}function h(r,c){for(var d=0,p=0;p<c.length;p++)d=(d<<5)-d+c.charCodeAt(p)|0;return(r+d>>>0)%st.length}function L(r){var c=h(r.parent.id,r.name);if(st[c]===r)st[c]=r.Va;else for(c=st[c];c;){if(c.Va===r){c.Va=r.Va;break}c=c.Va}}function I(r,c){var d=B(r.mode)?(d=se(r,"x"))?d:r.Fa.lookup?0:2:54;if(d)throw new U(d);for(d=st[h(r.id,c)];d;d=d.Va){var p=d.name;if(d.parent.id===r.id&&p===c)return d}return r.Fa.lookup(r,c)}function D(r,c,d,p){return r=new Xo(r,c,d,p),c=h(r.parent.id,r.name),r.Va=st[c],st[c]=r}function B(r){return(r&61440)===16384}function le(r){var c=["r","w","rw"][r&3];return r&512&&(c+="w"),c}function se(r,c){if(Un)return 0;if(!c.includes("r")||r.mode&292){if(c.includes("w")&&!(r.mode&146)||c.includes("x")&&!(r.mode&73))return 2}else return 2;return 0}function ae(r,c){try{return I(r,c),20}catch{}return se(r,"wx")}function ue(r,c,d){try{var p=I(r,c)}catch(b){return b.Ja}if(r=se(r,"wx"))return r;if(d){if(!B(p.mode))return 54;if(p===p.parent||Gt(p)==="/")return 10}else if(B(p.mode))return 31;return 0}function ve(r){if(r=Ot[r],!r)throw new U(8);return r}function ft(r,c=-1){if(r=Object.assign(new Go,r),c==-1)e:{for(c=0;4096>=c;c++)if(!Ot[c])break e;throw new U(33)}return r.fd=c,Ot[c]=r}function At(r,c=-1){return r=ft(r,c),r.Ga?.Jb?.(r),r}var qn={open(r){r.Ga=$n[r.node.rdev].Ga,r.Ga.open?.(r)},Sa(){throw new U(70)}};function We(r,c){$n[r]={Ga:c}}function cn(r,c){var d=c==="/";if(d&&rn)throw new U(10);if(!d&&c){var p=Ce(c,{pb:!1});if(c=p.path,p=p.node,p.Ua)throw new U(10);if(!B(p.mode))throw new U(54)}c={type:r,Ob:{},sb:c,Bb:[]},r=r.Qa(c),r.Qa=c,c.root=r,d?rn=r:p&&(p.Ua=c,p.Qa&&p.Qa.Bb.push(c))}function Xt(r,c,d){var p=Ce(r,{parent:!0}).node;if(r=j(r),!r||r==="."||r==="..")throw new U(28);var b=ae(p,r);if(b)throw new U(b);if(!p.Fa.$a)throw new U(63);return p.Fa.$a(p,r,c,d)}function Ye(r,c){return Xt(r,(c!==void 0?c:511)&1023|16384,0)}function vt(r,c,d){typeof d>"u"&&(d=c,c=438),Xt(r,c|8192,d)}function Ho(r,c){if(!wt(r))throw new U(44);var d=Ce(c,{parent:!0}).node;if(!d)throw new U(44);c=j(c);var p=ae(d,c);if(p)throw new U(p);if(!d.Fa.symlink)throw new U(63);d.Fa.symlink(d,c,r)}function Oa(r){var c=Ce(r,{parent:!0}).node;r=j(r);var d=I(c,r),p=ue(c,r,!0);if(p)throw new U(p);if(!c.Fa.rmdir)throw new U(63);if(d.Ua)throw new U(10);c.Fa.rmdir(c,r),L(d)}function Aa(r){var c=Ce(r,{parent:!0}).node;if(!c)throw new U(44);r=j(r);var d=I(c,r),p=ue(c,r,!1);if(p)throw new U(p);if(!c.Fa.unlink)throw new U(63);if(d.Ua)throw new U(10);c.Fa.unlink(c,r),L(d)}function Ma(r){if(r=Ce(r).node,!r)throw new U(44);if(!r.Fa.readlink)throw new U(28);return wt(Gt(r.parent),r.Fa.readlink(r))}function un(r,c){if(r=Ce(r,{Ra:!c}).node,!r)throw new U(44);if(!r.Fa.Oa)throw new U(63);return r.Fa.Oa(r)}function Ia(r){return un(r,!0)}function Pn(r,c){if(r=typeof r=="string"?Ce(r,{Ra:!0}).node:r,!r.Fa.Na)throw new U(63);r.Fa.Na(r,{mode:c&4095|r.mode&-4096,timestamp:Date.now()})}function ka(r,c){if(0>c)throw new U(28);if(r=typeof r=="string"?Ce(r,{Ra:!0}).node:r,!r.Fa.Na)throw new U(63);if(B(r.mode))throw new U(31);if((r.mode&61440)!==32768)throw new U(28);var d=se(r,"w");if(d)throw new U(d);r.Fa.Na(r,{size:c,timestamp:Date.now()})}function Ht(r,c,d){if(r==="")throw new U(44);if(typeof c=="string"){var p={r:0,"r+":2,w:577,"w+":578,a:1089,"a+":1090}[c];if(typeof p>"u")throw Error(`Unknown file open mode: ${c}`);c=p}if(d=c&64?(typeof d>"u"?438:d)&4095|32768:0,typeof r=="object")var b=r;else{r=Ve(r);try{b=Ce(r,{Ra:!(c&131072)}).node}catch{}}if(p=!1,c&64)if(b){if(c&128)throw new U(20)}else b=Xt(r,d,0),p=!0;if(!b)throw new U(44);if((b.mode&61440)===8192&&(c&=-513),c&65536&&!B(b.mode))throw new U(54);if(!p&&(d=b?(b.mode&61440)===40960?32:B(b.mode)&&(le(c)!=="r"||c&512)?31:se(b,le(c)):44))throw new U(d);return c&512&&!p&&ka(b,0),c&=-131713,b=ft({node:b,path:Gt(b),flags:c,seekable:!0,position:0,Ga:b.Ga,Db:[],error:!1}),b.Ga.open&&b.Ga.open(b),!s.logReadFiles||c&1||(jo||(jo={}),r in jo||(jo[r]=1)),b}function Bo(r){if(r.fd===null)throw new U(8);r.gb&&(r.gb=null);try{r.Ga.close&&r.Ga.close(r)}catch(c){throw c}finally{Ot[r.fd]=null}r.fd=null}function Fa(r,c,d){if(r.fd===null)throw new U(8);if(!r.seekable||!r.Ga.Sa)throw new U(70);if(d!=0&&d!=1&&d!=2)throw new U(28);r.position=r.Ga.Sa(r,c,d),r.Db=[]}function Ca(r,c,d,p,b){if(0>p||0>b)throw new U(28);if(r.fd===null)throw new U(8);if((r.flags&2097155)===1)throw new U(8);if(B(r.node.mode))throw new U(31);if(!r.Ga.read)throw new U(28);var R=typeof b<"u";if(!R)b=r.position;else if(!r.seekable)throw new U(70);return c=r.Ga.read(r,c,d,p,b),R||(r.position+=c),c}function Da(r,c,d,p,b){if(0>p||0>b)throw new U(28);if(r.fd===null)throw new U(8);if(!(r.flags&2097155))throw new U(8);if(B(r.node.mode))throw new U(31);if(!r.Ga.write)throw new U(28);r.seekable&&r.flags&1024&&Fa(r,0,2);var R=typeof b<"u";if(!R)b=r.position;else if(!r.seekable)throw new U(70);return c=r.Ga.write(r,c,d,p,b,void 0),R||(r.position+=c),c}function zc(r){var c="binary";if(c!=="utf8"&&c!=="binary")throw Error(`Invalid encoding type "${c}"`);var d,p=Ht(r,p||0);r=un(r).size;var b=new Uint8Array(r);return Ca(p,b,0,r,0),c==="utf8"?d=ce(b,0):c==="binary"&&(d=b),Bo(p),d}var xa;function dn(r,c,d){r=Ve("/dev/"+r);var p=xn(!!c,!!d);$a||($a=64);var b=$a++<<8|0;We(b,{open(R){R.seekable=!1},close(){d?.buffer?.length&&d(10)},read(R,A,V,de){for(var ee=0,Le=0;Le<de;Le++){try{var Me=c()}catch{throw new U(29)}if(Me===void 0&&ee===0)throw new U(6);if(Me==null)break;ee++,A[V+Le]=Me}return ee&&(R.node.timestamp=Date.now()),ee},write(R,A,V,de){for(var ee=0;ee<de;ee++)try{d(A[V+ee])}catch{throw new U(29)}return de&&(R.node.timestamp=Date.now()),ee}}),vt(r,p,b)}var $a,Ee={},jo;function Mt(r,c,d){if(c.charAt(0)==="/")return c;if(r=r===-100?"/":ve(r).path,c.length==0){if(!d)throw new U(44);return r}return Ve(r+"/"+c)}function Gn(r,c,d){r=r(c),C[d>>2]=r.dev,C[d+4>>2]=r.mode,F[d+8>>2]=r.nlink,C[d+12>>2]=r.uid,C[d+16>>2]=r.gid,C[d+20>>2]=r.rdev,ie=[r.size>>>0,(Y=r.size,1<=+Math.abs(Y)?0<Y?+Math.floor(Y/4294967296)>>>0:~~+Math.ceil((Y-+(~~Y>>>0))/4294967296)>>>0:0)],C[d+24>>2]=ie[0],C[d+28>>2]=ie[1],C[d+32>>2]=4096,C[d+36>>2]=r.blocks,c=r.atime.getTime();var p=r.mtime.getTime(),b=r.ctime.getTime();return ie=[Math.floor(c/1e3)>>>0,(Y=Math.floor(c/1e3),1<=+Math.abs(Y)?0<Y?+Math.floor(Y/4294967296)>>>0:~~+Math.ceil((Y-+(~~Y>>>0))/4294967296)>>>0:0)],C[d+40>>2]=ie[0],C[d+44>>2]=ie[1],F[d+48>>2]=c%1e3*1e3,ie=[Math.floor(p/1e3)>>>0,(Y=Math.floor(p/1e3),1<=+Math.abs(Y)?0<Y?+Math.floor(Y/4294967296)>>>0:~~+Math.ceil((Y-+(~~Y>>>0))/4294967296)>>>0:0)],C[d+56>>2]=ie[0],C[d+60>>2]=ie[1],F[d+64>>2]=p%1e3*1e3,ie=[Math.floor(b/1e3)>>>0,(Y=Math.floor(b/1e3),1<=+Math.abs(Y)?0<Y?+Math.floor(Y/4294967296)>>>0:~~+Math.ceil((Y-+(~~Y>>>0))/4294967296)>>>0:0)],C[d+72>>2]=ie[0],C[d+76>>2]=ie[1],F[d+80>>2]=b%1e3*1e3,ie=[r.ino>>>0,(Y=r.ino,1<=+Math.abs(Y)?0<Y?+Math.floor(Y/4294967296)>>>0:~~+Math.ceil((Y-+(~~Y>>>0))/4294967296)>>>0:0)],C[d+88>>2]=ie[0],C[d+92>>2]=ie[1],0}var Xn=void 0;function Hn(){var r=C[+Xn>>2];return Xn+=4,r}var mn=(r,c)=>c+2097152>>>0<4194305-!!r?(r>>>0)+4294967296*c:NaN,Jc=[0,31,60,91,121,152,182,213,244,274,305,335],Vc=[0,31,59,90,120,151,181,212,243,273,304,334],Wo={},Ua=()=>{if(!Yo){var r={USER:"web_user",LOGNAME:"web_user",PATH:"/",PWD:"/",HOME:"/home/web_user",LANG:(typeof navigator=="object"&&navigator.languages&&navigator.languages[0]||"C").replace("-","_")+".UTF-8",_:f||"./this.program"},c;for(c in Wo)Wo[c]===void 0?delete r[c]:r[c]=Wo[c];var d=[];for(c in r)d.push(`${c}=${r[c]}`);Yo=d}return Yo},Yo,zo=r=>{var c=ot(r)+1,d=Tt(c);return Ge(r,q,d,c),d},Kc=(r,c,d,p)=>{var b={string:ee=>{var Le=0;return ee!=null&&ee!==0&&(Le=zo(ee)),Le},array:ee=>{var Le=Tt(ee.length);return H.set(ee,Le),Le}};r=s["_"+r];var R=[],A=0;if(p)for(var V=0;V<p.length;V++){var de=b[d[V]];de?(A===0&&(A=hn()),R[V]=de(p[V])):R[V]=p[V]}return d=r(...R),d=function(ee){return A!==0&&fn(A),c==="string"?ee?ce(q,ee):"":c==="boolean"?!!ee:ee}(d)},Bn=0,jn=(r,c)=>(c=c==1?Tt(r.length):Vo(r.length),r.subarray||r.slice||(r=new Uint8Array(r)),q.set(r,c),c),It,Jo=[],ht,Bt=r=>{It.delete(ht.get(r)),ht.set(r,null),Jo.push(r)},Wn=(r,c)=>{if(!It){It=new WeakMap;var d=ht.length;if(It)for(var p=0;p<0+d;p++){var b=ht.get(p);b&&It.set(b,p)}}if(d=It.get(r)||0)return d;if(Jo.length)d=Jo.pop();else{try{ht.grow(1)}catch(V){throw V instanceof RangeError?"Unable to grow wasm table. Set ALLOW_TABLE_GROWTH.":V}d=ht.length-1}try{ht.set(d,r)}catch(V){if(!(V instanceof TypeError))throw V;if(typeof WebAssembly.Function=="function"){p=WebAssembly.Function,b={i:"i32",j:"i64",f:"f32",d:"f64",e:"externref",p:"i32"};for(var R={parameters:[],results:c[0]=="v"?[]:[b[c[0]]]},A=1;A<c.length;++A)R.parameters.push(b[c[A]]);c=new p(R,r)}else{for(p=[1],b=c.slice(0,1),c=c.slice(1),R={i:127,p:127,j:126,f:125,d:124,e:111},p.push(96),A=c.length,128>A?p.push(A):p.push(A%128|128,A>>7),A=0;A<c.length;++A)p.push(R[c[A]]);b=="v"?p.push(0):p.push(1,R[b]),c=[0,97,115,109,1,0,0,0,1],b=p.length,128>b?c.push(b):c.push(b%128|128,b>>7),c.push(...p),c.push(2,7,1,1,101,1,102,0,0,7,5,1,1,102,0,0),c=new WebAssembly.Module(new Uint8Array(c)),c=new WebAssembly.Instance(c,{e:{f:r}}).exports.f}ht.set(d,c)}return It.set(r,d),d};[44].forEach(r=>{ln[r]=new U(r),ln[r].stack="<generic error, no stack>"}),st=Array(4096),cn(Z,"/"),Ye("/tmp"),Ye("/home"),Ye("/home/web_user"),function(){Ye("/dev"),We(259,{read:()=>0,write:(p,b,R,A)=>A}),vt("/dev/null",259),Cn(1280,Uo),Cn(1536,qo),vt("/dev/tty",1280),vt("/dev/tty1",1536);var r=new Uint8Array(1024),c=0,d=()=>(c===0&&(c=qe(r).byteLength),r[--c]);dn("random",d),dn("urandom",d),Ye("/dev/shm"),Ye("/dev/shm/tmp")}(),function(){Ye("/proc");var r=Ye("/proc/self");Ye("/proc/self/fd"),cn({Qa(){var c=D(r,"fd",16895,73);return c.Fa={lookup(d,p){var b=ve(+p);return d={parent:null,Qa:{sb:"fake"},Fa:{readlink:()=>b.path}},d.parent=d}},c}},"/proc/self/fd")}();var Qc={a:(r,c,d,p)=>{Ae(`Assertion failed: ${r?ce(q,r):""}, at: `+[c?c?ce(q,c):"":"unknown filename",d,p?p?ce(q,p):"":"unknown function"])},h:function(r,c){try{return r=r?ce(q,r):"",Pn(r,c),0}catch(d){if(typeof Ee>"u"||d.name!=="ErrnoError")throw d;return-d.Ja}},H:function(r,c,d){try{if(c=c?ce(q,c):"",c=Mt(r,c),d&-8)return-28;var p=Ce(c,{Ra:!0}).node;return p?(r="",d&4&&(r+="r"),d&2&&(r+="w"),d&1&&(r+="x"),r&&se(p,r)?-2:0):-44}catch(b){if(typeof Ee>"u"||b.name!=="ErrnoError")throw b;return-b.Ja}},i:function(r,c){try{var d=ve(r);return Pn(d.node,c),0}catch(p){if(typeof Ee>"u"||p.name!=="ErrnoError")throw p;return-p.Ja}},g:function(r){try{var c=ve(r).node,d=typeof c=="string"?Ce(c,{Ra:!0}).node:c;if(!d.Fa.Na)throw new U(63);return d.Fa.Na(d,{timestamp:Date.now()}),0}catch(p){if(typeof Ee>"u"||p.name!=="ErrnoError")throw p;return-p.Ja}},b:function(r,c,d){Xn=d;try{var p=ve(r);switch(c){case 0:var b=Hn();if(0>b)break;for(;Ot[b];)b++;return At(p,b).fd;case 1:case 2:return 0;case 3:return p.flags;case 4:return b=Hn(),p.flags|=b,0;case 12:return b=Hn(),N[b+0>>1]=2,0;case 13:case 14:return 0}return-28}catch(R){if(typeof Ee>"u"||R.name!=="ErrnoError")throw R;return-R.Ja}},f:function(r,c){try{var d=ve(r);return Gn(un,d.path,c)}catch(p){if(typeof Ee>"u"||p.name!=="ErrnoError")throw p;return-p.Ja}},n:function(r,c,d){c=mn(c,d);try{if(isNaN(c))return 61;var p=ve(r);if(!(p.flags&2097155))throw new U(28);return ka(p.node,c),0}catch(b){if(typeof Ee>"u"||b.name!=="ErrnoError")throw b;return-b.Ja}},C:function(r,c){try{if(c===0)return-28;var d=ot("/")+1;return c<d?-68:(Ge("/",q,r,c),d)}catch(p){if(typeof Ee>"u"||p.name!=="ErrnoError")throw p;return-p.Ja}},F:function(r,c){try{return r=r?ce(q,r):"",Gn(Ia,r,c)}catch(d){if(typeof Ee>"u"||d.name!=="ErrnoError")throw d;return-d.Ja}},z:function(r,c,d){try{return c=c?ce(q,c):"",c=Mt(r,c),c=Ve(c),c[c.length-1]==="/"&&(c=c.substr(0,c.length-1)),Ye(c,d),0}catch(p){if(typeof Ee>"u"||p.name!=="ErrnoError")throw p;return-p.Ja}},E:function(r,c,d,p){try{c=c?ce(q,c):"";var b=p&256;return c=Mt(r,c,p&4096),Gn(b?Ia:un,c,d)}catch(R){if(typeof Ee>"u"||R.name!=="ErrnoError")throw R;return-R.Ja}},x:function(r,c,d,p){Xn=p;try{c=c?ce(q,c):"",c=Mt(r,c);var b=p?Hn():0;return Ht(c,d,b).fd}catch(R){if(typeof Ee>"u"||R.name!=="ErrnoError")throw R;return-R.Ja}},v:function(r,c,d,p){try{if(c=c?ce(q,c):"",c=Mt(r,c),0>=p)return-28;var b=Ma(c),R=Math.min(p,ot(b)),A=H[d+R];return Ge(b,q,d,p+1),H[d+R]=A,R}catch(V){if(typeof Ee>"u"||V.name!=="ErrnoError")throw V;return-V.Ja}},u:function(r){try{return r=r?ce(q,r):"",Oa(r),0}catch(c){if(typeof Ee>"u"||c.name!=="ErrnoError")throw c;return-c.Ja}},G:function(r,c){try{return r=r?ce(q,r):"",Gn(un,r,c)}catch(d){if(typeof Ee>"u"||d.name!=="ErrnoError")throw d;return-d.Ja}},r:function(r,c,d){try{return c=c?ce(q,c):"",c=Mt(r,c),d===0?Aa(c):d===512?Oa(c):Ae("Invalid flags passed to unlinkat"),0}catch(p){if(typeof Ee>"u"||p.name!=="ErrnoError")throw p;return-p.Ja}},q:function(r,c,d){try{if(c=c?ce(q,c):"",c=Mt(r,c,!0),d){var p=F[d>>2]+4294967296*C[d+4>>2],b=C[d+8>>2];R=1e3*p+b/1e6,d+=16,p=F[d>>2]+4294967296*C[d+4>>2],b=C[d+8>>2],A=1e3*p+b/1e6}else var R=Date.now(),A=R;r=R;var V=Ce(c,{Ra:!0}).node;return V.Fa.Na(V,{timestamp:Math.max(r,A)}),0}catch(de){if(typeof Ee>"u"||de.name!=="ErrnoError")throw de;return-de.Ja}},l:function(r,c,d){r=new Date(1e3*mn(r,c)),C[d>>2]=r.getSeconds(),C[d+4>>2]=r.getMinutes(),C[d+8>>2]=r.getHours(),C[d+12>>2]=r.getDate(),C[d+16>>2]=r.getMonth(),C[d+20>>2]=r.getFullYear()-1900,C[d+24>>2]=r.getDay(),c=r.getFullYear(),C[d+28>>2]=(c%4!==0||c%100===0&&c%400!==0?Vc:Jc)[r.getMonth()]+r.getDate()-1|0,C[d+36>>2]=-(60*r.getTimezoneOffset()),c=new Date(r.getFullYear(),6,1).getTimezoneOffset();var p=new Date(r.getFullYear(),0,1).getTimezoneOffset();C[d+32>>2]=(c!=p&&r.getTimezoneOffset()==Math.min(p,c))|0},j:function(r,c,d,p,b,R,A,V){b=mn(b,R);try{if(isNaN(b))return 61;var de=ve(p);if(c&2&&!(d&2)&&(de.flags&2097155)!==2)throw new U(2);if((de.flags&2097155)===1)throw new U(2);if(!de.Ga.ab)throw new U(43);var ee=de.Ga.ab(de,r,b,c,d),Le=ee.Cb;return C[A>>2]=ee.tb,F[V>>2]=Le,0}catch(Me){if(typeof Ee>"u"||Me.name!=="ErrnoError")throw Me;return-Me.Ja}},k:function(r,c,d,p,b,R,A){R=mn(R,A);try{var V=ve(b);if(d&2){if((V.node.mode&61440)!==32768)throw new U(43);if(!(p&2)){var de=q.slice(r,r+c);V.Ga.bb&&V.Ga.bb(V,de,R,c,p)}}}catch(ee){if(typeof Ee>"u"||ee.name!=="ErrnoError")throw ee;return-ee.Ja}},y:(r,c,d,p)=>{var b=new Date().getFullYear(),R=new Date(b,0,1).getTimezoneOffset();b=new Date(b,6,1).getTimezoneOffset(),F[r>>2]=60*Math.max(R,b),C[c>>2]=+(R!=b),c=A=>{var V=Math.abs(A);return`UTC${0<=A?"-":"+"}${String(Math.floor(V/60)).padStart(2,"0")}${String(V%60).padStart(2,"0")}`},r=c(R),c=c(b),b<R?(Ge(r,q,d,17),Ge(c,q,p,17)):(Ge(r,q,p,17),Ge(c,q,d,17))},d:()=>Date.now(),s:()=>2147483648,c:()=>performance.now(),o:r=>{var c=q.length;if(r>>>=0,2147483648<r)return!1;for(var d=1;4>=d;d*=2){var p=c*(1+.2/d);p=Math.min(p,r+100663296);var b=Math;p=Math.max(r,p);e:{b=(b.min.call(b,2147483648,p+(65536-p%65536)%65536)-$.buffer.byteLength+65535)/65536;try{$.grow(b),X();var R=1;break e}catch{}R=void 0}if(R)return!0}return!1},A:(r,c)=>{var d=0;return Ua().forEach((p,b)=>{var R=c+d;for(b=F[r+4*b>>2]=R,R=0;R<p.length;++R)H[b++]=p.charCodeAt(R);H[b]=0,d+=p.length+1}),0},B:(r,c)=>{var d=Ua();F[r>>2]=d.length;var p=0;return d.forEach(b=>p+=b.length+1),F[c>>2]=p,0},e:function(r){try{var c=ve(r);return Bo(c),0}catch(d){if(typeof Ee>"u"||d.name!=="ErrnoError")throw d;return d.Ja}},p:function(r,c){try{var d=ve(r);return H[c]=d.tty?2:B(d.mode)?3:(d.mode&61440)===40960?7:4,N[c+2>>1]=0,ie=[0,(Y=0,1<=+Math.abs(Y)?0<Y?+Math.floor(Y/4294967296)>>>0:~~+Math.ceil((Y-+(~~Y>>>0))/4294967296)>>>0:0)],C[c+8>>2]=ie[0],C[c+12>>2]=ie[1],ie=[0,(Y=0,1<=+Math.abs(Y)?0<Y?+Math.floor(Y/4294967296)>>>0:~~+Math.ceil((Y-+(~~Y>>>0))/4294967296)>>>0:0)],C[c+16>>2]=ie[0],C[c+20>>2]=ie[1],0}catch(p){if(typeof Ee>"u"||p.name!=="ErrnoError")throw p;return p.Ja}},w:function(r,c,d,p){try{e:{var b=ve(r);r=c;for(var R,A=c=0;A<d;A++){var V=F[r>>2],de=F[r+4>>2];r+=8;var ee=Ca(b,H,V,de,R);if(0>ee){var Le=-1;break e}if(c+=ee,ee<de)break;typeof R<"u"&&(R+=ee)}Le=c}return F[p>>2]=Le,0}catch(Me){if(typeof Ee>"u"||Me.name!=="ErrnoError")throw Me;return Me.Ja}},m:function(r,c,d,p,b){c=mn(c,d);try{if(isNaN(c))return 61;var R=ve(r);return Fa(R,c,p),ie=[R.position>>>0,(Y=R.position,1<=+Math.abs(Y)?0<Y?+Math.floor(Y/4294967296)>>>0:~~+Math.ceil((Y-+(~~Y>>>0))/4294967296)>>>0:0)],C[b>>2]=ie[0],C[b+4>>2]=ie[1],R.gb&&c===0&&p===0&&(R.gb=null),0}catch(A){if(typeof Ee>"u"||A.name!=="ErrnoError")throw A;return A.Ja}},D:function(r){try{var c=ve(r);return c.Ga?.fsync?c.Ga.fsync(c):0}catch(d){if(typeof Ee>"u"||d.name!=="ErrnoError")throw d;return d.Ja}},t:function(r,c,d,p){try{e:{var b=ve(r);r=c;for(var R,A=c=0;A<d;A++){var V=F[r>>2],de=F[r+4>>2];r+=8;var ee=Da(b,H,V,de,R);if(0>ee){var Le=-1;break e}c+=ee,typeof R<"u"&&(R+=ee)}Le=c}return F[p>>2]=Le,0}catch(Me){if(typeof Ee>"u"||Me.name!=="ErrnoError")throw Me;return Me.Ja}}},z=function(){function r(d){return z=d.exports,$=z.I,X(),ht=z.K,re.unshift(z.J),xe--,s.monitorRunDependencies?.(xe),xe==0&&(lt!==null&&(clearInterval(lt),lt=null),Se&&(d=Se,Se=null,d())),z}var c={a:Qc};if(xe++,s.monitorRunDependencies?.(xe),s.instantiateWasm)try{return s.instantiateWasm(c,r)}catch(d){return O(`Module.instantiateWasm callback failed with error: ${d}`),!1}return Re||(Re=oe("sql-wasm.wasm")?"sql-wasm.wasm":s.locateFile?s.locateFile("sql-wasm.wasm",_):_+"sql-wasm.wasm"),he(c,function(d){r(d.instance)}),{}}();s._sqlite3_free=r=>(s._sqlite3_free=z.L)(r),s._sqlite3_value_text=r=>(s._sqlite3_value_text=z.M)(r),s._sqlite3_prepare_v2=(r,c,d,p,b)=>(s._sqlite3_prepare_v2=z.N)(r,c,d,p,b),s._sqlite3_step=r=>(s._sqlite3_step=z.O)(r),s._sqlite3_reset=r=>(s._sqlite3_reset=z.P)(r),s._sqlite3_exec=(r,c,d,p,b)=>(s._sqlite3_exec=z.Q)(r,c,d,p,b),s._sqlite3_finalize=r=>(s._sqlite3_finalize=z.R)(r),s._sqlite3_column_name=(r,c)=>(s._sqlite3_column_name=z.S)(r,c),s._sqlite3_column_text=(r,c)=>(s._sqlite3_column_text=z.T)(r,c),s._sqlite3_column_type=(r,c)=>(s._sqlite3_column_type=z.U)(r,c),s._sqlite3_errmsg=r=>(s._sqlite3_errmsg=z.V)(r),s._sqlite3_clear_bindings=r=>(s._sqlite3_clear_bindings=z.W)(r),s._sqlite3_value_blob=r=>(s._sqlite3_value_blob=z.X)(r),s._sqlite3_value_bytes=r=>(s._sqlite3_value_bytes=z.Y)(r),s._sqlite3_value_double=r=>(s._sqlite3_value_double=z.Z)(r),s._sqlite3_value_int=r=>(s._sqlite3_value_int=z._)(r),s._sqlite3_value_type=r=>(s._sqlite3_value_type=z.$)(r),s._sqlite3_result_blob=(r,c,d,p)=>(s._sqlite3_result_blob=z.aa)(r,c,d,p),s._sqlite3_result_double=(r,c)=>(s._sqlite3_result_double=z.ba)(r,c),s._sqlite3_result_error=(r,c,d)=>(s._sqlite3_result_error=z.ca)(r,c,d),s._sqlite3_result_int=(r,c)=>(s._sqlite3_result_int=z.da)(r,c),s._sqlite3_result_int64=(r,c,d)=>(s._sqlite3_result_int64=z.ea)(r,c,d),s._sqlite3_result_null=r=>(s._sqlite3_result_null=z.fa)(r),s._sqlite3_result_text=(r,c,d,p)=>(s._sqlite3_result_text=z.ga)(r,c,d,p),s._sqlite3_aggregate_context=(r,c)=>(s._sqlite3_aggregate_context=z.ha)(r,c),s._sqlite3_column_count=r=>(s._sqlite3_column_count=z.ia)(r),s._sqlite3_data_count=r=>(s._sqlite3_data_count=z.ja)(r),s._sqlite3_column_blob=(r,c)=>(s._sqlite3_column_blob=z.ka)(r,c),s._sqlite3_column_bytes=(r,c)=>(s._sqlite3_column_bytes=z.la)(r,c),s._sqlite3_column_double=(r,c)=>(s._sqlite3_column_double=z.ma)(r,c),s._sqlite3_bind_blob=(r,c,d,p,b)=>(s._sqlite3_bind_blob=z.na)(r,c,d,p,b),s._sqlite3_bind_double=(r,c,d)=>(s._sqlite3_bind_double=z.oa)(r,c,d),s._sqlite3_bind_int=(r,c,d)=>(s._sqlite3_bind_int=z.pa)(r,c,d),s._sqlite3_bind_text=(r,c,d,p,b)=>(s._sqlite3_bind_text=z.qa)(r,c,d,p,b),s._sqlite3_bind_parameter_index=(r,c)=>(s._sqlite3_bind_parameter_index=z.ra)(r,c),s._sqlite3_sql=r=>(s._sqlite3_sql=z.sa)(r),s._sqlite3_normalized_sql=r=>(s._sqlite3_normalized_sql=z.ta)(r),s._sqlite3_changes=r=>(s._sqlite3_changes=z.ua)(r),s._sqlite3_close_v2=r=>(s._sqlite3_close_v2=z.va)(r),s._sqlite3_create_function_v2=(r,c,d,p,b,R,A,V,de)=>(s._sqlite3_create_function_v2=z.wa)(r,c,d,p,b,R,A,V,de),s._sqlite3_open=(r,c)=>(s._sqlite3_open=z.xa)(r,c);var Vo=s._malloc=r=>(Vo=s._malloc=z.ya)(r),Yn=s._free=r=>(Yn=s._free=z.za)(r);s._RegisterExtensionFunctions=r=>(s._RegisterExtensionFunctions=z.Aa)(r);var qa=(r,c)=>(qa=z.Ba)(r,c),fn=r=>(fn=z.Ca)(r),Tt=r=>(Tt=z.Da)(r),hn=()=>(hn=z.Ea)();s.stackSave=()=>hn(),s.stackRestore=r=>fn(r),s.stackAlloc=r=>Tt(r),s.cwrap=(r,c,d,p)=>{var b=!d||d.every(R=>R==="number"||R==="boolean");return c!=="string"&&b&&!p?s["_"+r]:(...R)=>Kc(r,c,d,R)},s.addFunction=Wn,s.removeFunction=Bt,s.UTF8ToString=dt,s.ALLOC_NORMAL=Bn,s.allocate=jn,s.allocateUTF8OnStack=zo;var zn;Se=function r(){zn||Pa(),zn||(Se=r)};function Pa(){function r(){if(!zn&&(zn=!0,s.calledRun=!0,!J)){if(s.noFSInit||xa||(xa=!0,s.stdin=s.stdin,s.stdout=s.stdout,s.stderr=s.stderr,s.stdin?dn("stdin",s.stdin):Ho("/dev/tty","/dev/stdin"),s.stdout?dn("stdout",null,s.stdout):Ho("/dev/tty","/dev/stdout"),s.stderr?dn("stderr",null,s.stderr):Ho("/dev/tty1","/dev/stderr"),Ht("/dev/stdin",0),Ht("/dev/stdout",1),Ht("/dev/stderr",1)),Un=!1,nt(re),s.onRuntimeInitialized?.(),s.postRun)for(typeof s.postRun=="function"&&(s.postRun=[s.postRun]);s.postRun.length;){var c=s.postRun.shift();ge.unshift(c)}nt(ge)}}if(!(0<xe)){if(s.preRun)for(typeof s.preRun=="function"&&(s.preRun=[s.preRun]);s.preRun.length;)je();nt(Q),0<xe||(s.setStatus?(s.setStatus("Running..."),setTimeout(function(){setTimeout(function(){s.setStatus("")},1),r()},1)):r())}}if(s.preInit)for(typeof s.preInit=="function"&&(s.preInit=[s.preInit]);0<s.preInit.length;)s.preInit.pop()();return Pa(),o}),Kn)};typeof Zn=="object"&&typeof Ft=="object"?(Ft.exports=Qn,Ft.exports.default=Qn):typeof define=="function"&&define.amd?define([],function(){return Qn}):typeof Zn=="object"&&(Zn.Module=Qn)});var Qo=G((lg,Ka)=>{"use strict";Ka.exports={version:"0.6.1",weightedFactors:{form:.35,h2h:.2,home:.1,attack:.2,defense:.15},weightedSlope:3,ensemble:{poisson:.4,elo:.2,weighted:.2,xg:.2,logistic:0},dixonColesRho:-.08,eloK:20,eloHomeAdvantage:65,eloInitial:1500,baseDrawRate:.26,shrinkageGames:3,decayHalfLifeDays:180,h2hGoalsWeight:.15,maxGoals:10,bivariateLambda3:.1,minXgSample:5,minCalibrationSample:300,minLearningSample:60,holdoutFraction:.3,minLogisticSample:200,logisticL2:1,bankroll:100,kellyFraction:.25,maxStakePct:.05,minValueConfidence:60,minEdge:.02,maxOverround:.08,maxBetsPerDay:5,maxDailyStakePct:.15,minTeamSample:5,minStatsSample:3}});var me=G((cg,Za)=>{"use strict";var Zo="hf-settings";function Qa(){try{return JSON.parse(localStorage.getItem(Zo)||"{}")}catch{return{}}}var pt=Qa(),at={standalone:!0,root:"",timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC",provider:"sofascore",logLevel:"info",sofascore:{baseUrl:pt.baseUrl||"https://api.sofascore.com/api/v1"},http:{minIntervalMs:pt.intervalMs??450,retries:2,timeoutMs:15e3},collection:{historyDepth:pt.historyDepth??20,statsDepth:pt.statsDepth??10,h2hStatsDepth:5,coverageMode:pt.coverageMode==="selected"?"selected":"all",maxRequestsPerRun:85,maxStatsPerRun:25,teamHistoryMaxAgeDays:3,collectorBudget:Math.max(20,Math.min(500,Number(pt.collectorBudget)||150)),tournaments:Array.isArray(pt.tournaments)?pt.tournaments:[17,18,8,23,35,34,7,679,17015],maxMatches:pt.maxMatches??0,bootstrapSeasons:2},fallbackProvider:null,footballData:{competitions:[],minIntervalMs:6500},apiFootball:{leagues:[],minIntervalMs:6500},whatsapp:{enabled:!1,autoSend:!1},scheduler:{enabled:!1},model:Qo(),settingsKey:Zo};at.saveSettings=t=>{let e={...Qa(),...t};try{localStorage.setItem(Zo,JSON.stringify(e))}catch{}return e.baseUrl&&(at.sofascore.baseUrl=e.baseUrl),e.intervalMs!==void 0&&(at.http.minIntervalMs=e.intervalMs),e.historyDepth!==void 0&&(at.collection.historyDepth=e.historyDepth),e.statsDepth!==void 0&&(at.collection.statsDepth=e.statsDepth),e.coverageMode&&(at.collection.coverageMode=e.coverageMode==="selected"?"selected":"all"),e.collectorBudget&&(at.collection.collectorBudget=Math.max(20,Math.min(500,Number(e.collectorBudget)||150))),e.tournaments&&(at.collection.tournaments=e.tournaments),e.maxMatches!==void 0&&(at.collection.maxMatches=e.maxMatches),e};Za.exports=at});var er=G((ug,Ru)=>{Ru.exports=`-- HTML_FORECASTER \u2013 esquema SQLite (MVP). Compatible en lo esencial con PostgreSQL.
+-- Los IDs son texto con prefijo de proveedor ("sofascore:44") para permitir
+-- varias fuentes de datos sin colisiones.
+
+CREATE TABLE IF NOT EXISTS tournaments (
+  id            TEXT PRIMARY KEY,
+  provider      TEXT NOT NULL,
+  name          TEXT NOT NULL,
+  category      TEXT,
+  updated_at    INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS teams (
+  id            TEXT PRIMARY KEY,
+  provider      TEXT NOT NULL,
+  name          TEXT NOT NULL,
+  short_name    TEXT,
+  country       TEXT,
+  updated_at    INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS matches (
+  id              TEXT PRIMARY KEY,
+  provider        TEXT NOT NULL,
+  provider_ref    TEXT,               -- id alternativo (p. ej. customId de Sofascore para H2H)
+  tournament_id   TEXT REFERENCES tournaments(id),
+  tournament_name TEXT,
+  season_id       TEXT,
+  round           TEXT,
+  start_time      INTEGER NOT NULL,   -- unix segundos
+  status          TEXT NOT NULL,      -- notstarted | inprogress | finished | postponed | canceled | unknown
+  home_team_id    TEXT NOT NULL REFERENCES teams(id),
+  away_team_id    TEXT NOT NULL REFERENCES teams(id),
+  home_goals      INTEGER,            -- marcador a 90' (tiempo reglamentario)
+  away_goals      INTEGER,
+  home_goals_ht   INTEGER,
+  away_goals_ht   INTEGER,
+  updated_at      INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_matches_time ON matches(start_time);
+CREATE INDEX IF NOT EXISTS idx_matches_home ON matches(home_team_id, start_time);
+CREATE INDEX IF NOT EXISTS idx_matches_away ON matches(away_team_id, start_time);
+
+-- available = 0 significa "el proveedor no tiene estad\xEDsticas" (no se reintenta)
+CREATE TABLE IF NOT EXISTS match_stats (
+  match_id        TEXT PRIMARY KEY REFERENCES matches(id),
+  available       INTEGER NOT NULL,
+  home_corners    INTEGER, away_corners    INTEGER,
+  home_yellow     INTEGER, away_yellow     INTEGER,
+  home_red        INTEGER, away_red        INTEGER,
+  home_shots      INTEGER, away_shots      INTEGER,
+  home_sot        INTEGER, away_sot        INTEGER,
+  home_possession REAL,    away_possession REAL,
+  home_fouls      INTEGER, away_fouls      INTEGER,
+  home_xg         REAL,    away_xg         REAL,
+  fetched_at      INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS match_incidents (
+  match_id   TEXT NOT NULL REFERENCES matches(id),
+  type       TEXT NOT NULL,        -- goal | red_card | yellow_card | penalty_miss | substitution
+  minute     INTEGER,
+  side       TEXT,                 -- home | away
+  player     TEXT,
+  detail     TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_incidents_match ON match_incidents(match_id);
+
+CREATE TABLE IF NOT EXISTS h2h_links (
+  match_id      TEXT NOT NULL,     -- partido programado
+  h2h_match_id  TEXT NOT NULL,     -- enfrentamiento hist\xF3rico
+  PRIMARY KEY (match_id, h2h_match_id)
+);
+
+CREATE TABLE IF NOT EXISTS standings (
+  tournament_id TEXT NOT NULL,
+  season_id     TEXT NOT NULL,
+  team_id       TEXT NOT NULL,
+  position      INTEGER, points INTEGER, played INTEGER,
+  wins INTEGER, draws INTEGER, losses INTEGER,
+  goals_for INTEGER, goals_against INTEGER,
+  updated_at    INTEGER NOT NULL,
+  PRIMARY KEY (tournament_id, season_id, team_id)
+);
+
+CREATE TABLE IF NOT EXISTS odds (
+  match_id   TEXT NOT NULL,
+  market     TEXT NOT NULL,        -- 1X2 | DC | OU | BTTS
+  selection  TEXT NOT NULL,        -- 1 | X | 2 | 1X | over | yes ...
+  line       REAL NOT NULL DEFAULT 0,
+  decimal_odds REAL NOT NULL,      -- cuota actual (\xFAltima captura)
+  opening_odds REAL,              -- cuota de apertura (primera captura)
+  closing_odds REAL,              -- cuota de cierre (captura al iniciar/terminar partido)
+  opening_fetched_at INTEGER,      -- cu\xE1ndo se captur\xF3 la apertura
+  closing_fetched_at INTEGER,     -- cu\xE1ndo se captur\xF3 el cierre
+  source     TEXT,
+  fetched_at INTEGER NOT NULL,
+  PRIMARY KEY (match_id, market, selection, line)
+);
+
+-- Instant\xE1nea completa de cada pron\xF3stico (trazabilidad total)
+CREATE TABLE IF NOT EXISTS forecasts (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  match_id        TEXT NOT NULL REFERENCES matches(id),
+  created_at      INTEGER NOT NULL,
+  model_version   TEXT NOT NULL,
+  params_json     TEXT NOT NULL,
+  inputs_json     TEXT NOT NULL,     -- datos de entrada (medias, muestras, Elo...)
+  output_json     TEXT NOT NULL,     -- probabilidades, matriz, explicaci\xF3n
+  quality_json    TEXT NOT NULL,
+  post_analysis_json TEXT,           -- an\xE1lisis tras el partido (por qu\xE9 fall\xF3)
+  is_latest       INTEGER NOT NULL DEFAULT 1
+);
+CREATE INDEX IF NOT EXISTS idx_forecasts_match ON forecasts(match_id, is_latest);
+
+-- Una fila por evento binario pronosticado (base de m\xE9tricas)
+CREATE TABLE IF NOT EXISTS predictions (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  forecast_id   INTEGER NOT NULL REFERENCES forecasts(id),
+  match_id      TEXT NOT NULL REFERENCES matches(id),
+  market        TEXT NOT NULL,      -- 1X2 | DC | OU | BTTS | CORNERS | CARDS | TEAM_OU
+  selection     TEXT NOT NULL,
+  line          REAL NOT NULL DEFAULT 0,
+  probability   REAL NOT NULL,
+  components_json TEXT,             -- probabilidad de cada submodelo
+  odds          REAL,
+  is_pick       INTEGER NOT NULL DEFAULT 0,
+  outcome       INTEGER,            -- 1 ocurri\xF3, 0 no, NULL pendiente
+  void          INTEGER NOT NULL DEFAULT 0,
+  settled_at    INTEGER,
+  created_at    INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_pred_match ON predictions(match_id);
+CREATE INDEX IF NOT EXISTS idx_pred_open ON predictions(outcome, void);
+
+CREATE TABLE IF NOT EXISTS model_params (
+  key         TEXT PRIMARY KEY,
+  value_json  TEXT NOT NULL,
+  sample_size INTEGER,
+  metric_json TEXT,
+  updated_at  INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS model_params_history (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  key         TEXT NOT NULL,
+  value_json  TEXT NOT NULL,
+  sample_size INTEGER,
+  metric_json TEXT,
+  created_at  INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS collection_runs (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind        TEXT NOT NULL,
+  target_date TEXT,
+  started_at  INTEGER NOT NULL,
+  finished_at INTEGER,
+  status      TEXT NOT NULL,
+  requests    INTEGER,
+  summary_json TEXT,
+  error       TEXT
+);
+
+-- ===================== Tablas de la especificaci\xF3n Enterprise =====================
+
+-- Instant\xE1neas de Elo (general, ofensivo, defensivo, local y visitante)
+CREATE TABLE IF NOT EXISTS elo_ratings (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  team_id       TEXT NOT NULL REFERENCES teams(id),
+  elo_overall   REAL NOT NULL,
+  elo_attack    REAL NOT NULL,
+  elo_defense   REAL NOT NULL,
+  elo_home      REAL,
+  elo_away      REAL,
+  games         INTEGER NOT NULL,
+  calculated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_elo_team ON elo_ratings(team_id, calculated_at);
+
+-- Probabilidades 1X2 de cada modelo individual por pron\xF3stico (comparador de modelos)
+CREATE TABLE IF NOT EXISTS model_predictions (
+  id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+  forecast_id         INTEGER NOT NULL REFERENCES forecasts(id),
+  match_id            TEXT NOT NULL REFERENCES matches(id),
+  model_name          TEXT NOT NULL,
+  home_probability    REAL NOT NULL,
+  draw_probability    REAL NOT NULL,
+  away_probability    REAL NOT NULL,
+  expected_home_goals REAL,
+  expected_away_goals REAL,
+  generated_at        INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_modelpred_match ON model_predictions(match_id);
+
+-- Apuestas de valor detectadas en el momento del pron\xF3stico (antes del partido)
+CREATE TABLE IF NOT EXISTS value_bets (
+  id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+  forecast_id           INTEGER NOT NULL REFERENCES forecasts(id),
+  match_id              TEXT NOT NULL REFERENCES matches(id),
+  market                TEXT NOT NULL,
+  selection             TEXT NOT NULL,
+  line                  REAL NOT NULL DEFAULT 0,
+  odds                  REAL NOT NULL,
+  closing_odds REAL,                -- cuota de cierre (si disponible)
+  model_probability     REAL NOT NULL,
+  bookmaker_probability REAL NOT NULL,
+  closing_implied_no_vig REAL,      -- probabilidad impl\xEDcita sin margen del cierre
+  edge_percent          REAL NOT NULL,
+  expected_value        REAL NOT NULL,
+  kelly_fraction        REAL NOT NULL,
+  stake                 REAL NOT NULL,
+  confidence_score      REAL NOT NULL,
+  accepted              INTEGER NOT NULL,      -- 1 recomendada, 0 descartada
+  discard_reason        TEXT,
+  clv REAL,                  -- Closing Line Value (cierre - apertura)
+  outcome               INTEGER,
+  profit                REAL,
+  created_at            INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_value_match ON value_bets(match_id);
+
+-- Apuestas en vivo (live betting) - entradas realizadas durante el partido
+CREATE TABLE IF NOT EXISTS live_bets (
+  id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+  match_id              TEXT NOT NULL REFERENCES matches(id),
+  market                TEXT NOT NULL,        -- 1X2 | DC | OU | BTTS | CORNERS | CARDS | TEAM_OU
+  selection             TEXT NOT NULL,        -- 1 | X | 2 | 1X | over | yes | home | away ...
+  line                  REAL NOT NULL DEFAULT 0,
+  odds                  REAL NOT NULL,        -- cuota en el momento de la apuesta
+  live_odds REAL,                             -- cuota actual del mercado (para seguimiento)
+  model_probability     REAL NOT NULL,        -- probabilidad del modelo en vivo en el momento
+  implied_probability   REAL NOT NULL,        -- 1/odds (probabilidad impl\xEDcita de la cuota)
+  edge_percent          REAL NOT NULL,
+  expected_value        REAL NOT NULL,
+  kelly_fraction        REAL NOT NULL,
+  stake                 REAL NOT NULL,
+  confidence_score      REAL NOT NULL,
+  minute                INTEGER NOT NULL,     -- minuto del partido cuando se apost\xF3
+  home_goals_at_bet     INTEGER,              -- marcador local al apostar
+  away_goals_at_bet     INTEGER,              -- marcador visitante al apostar
+  outcome               INTEGER,              -- 1 gan\xF3, 0 perdi\xF3, NULL pendiente
+  profit                REAL,
+  created_at            INTEGER NOT NULL,
+  settled_at            INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_livebet_match ON live_bets(match_id);
+CREATE INDEX IF NOT EXISTS idx_livebet_open ON live_bets(outcome, settled_at);
+
+CREATE TABLE IF NOT EXISTS calibration_results (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  scope       TEXT NOT NULL,                 -- mercado o modelo
+  n           INTEGER NOT NULL,
+  brier_score REAL, logloss REAL, rps REAL, ece REAL, mce REAL, sharpness REAL,
+  method      TEXT,                          -- none | platt | isotonic
+  created_at  INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS backtesting_results (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  strategy     TEXT NOT NULL,
+  total_bets   INTEGER NOT NULL,
+  wins         INTEGER NOT NULL,
+  losses       INTEGER NOT NULL,
+  staked       REAL NOT NULL,
+  profit       REAL NOT NULL,
+  roi          REAL,
+  yield        REAL,
+  max_drawdown REAL,
+  created_at   INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS ml_training_history (
+  id                INTEGER PRIMARY KEY AUTOINCREMENT,
+  model_name        TEXT NOT NULL,
+  training_samples  INTEGER NOT NULL,
+  validation_samples INTEGER NOT NULL,
+  accuracy          REAL,
+  logloss           REAL,
+  brier             REAL,
+  baseline_brier    REAL,
+  adopted           INTEGER NOT NULL,
+  reason            TEXT,
+  started_at        INTEGER NOT NULL,
+  finished_at       INTEGER NOT NULL
+);
+
+-- Vistas
+CREATE VIEW IF NOT EXISTS recent_matches AS
+  SELECT m.*, ht.name AS home_name, at.name AS away_name FROM matches m
+  JOIN teams ht ON ht.id = m.home_team_id JOIN teams at ON at.id = m.away_team_id
+  ORDER BY m.start_time DESC;
+
+CREATE VIEW IF NOT EXISTS model_roi AS
+  SELECT strategy, AVG(roi) AS avg_roi, SUM(profit) AS total_profit, MAX(created_at) AS last_run
+  FROM backtesting_results GROUP BY strategy;
 `});var rr=G((dg,ar)=>{"use strict";var Lu=er(),Ou="html_forecaster",pn="db",nr="sqlite";function or(){return new Promise((t,e)=>{if(!("indexedDB"in globalThis))return e(new Error("IndexedDB no disponible"));let n=indexedDB.open(Ou,1);n.onupgradeneeded=()=>n.result.createObjectStore(pn),n.onsuccess=()=>t(n.result),n.onerror=()=>e(n.error)})}async function Au(){let t=await or();return new Promise((e,n)=>{let o=t.transaction(pn).objectStore(pn).get(nr);o.onsuccess=()=>e(o.result||null),o.onerror=()=>n(o.error)})}async function sr(t){let e=await or();return new Promise((n,o)=>{let a=e.transaction(pn,"readwrite");a.objectStore(pn).put(t,nr),a.oncomplete=()=>n(),a.onerror=()=>o(a.error)})}var es=class{constructor(e,n){this.SQL=e,this.conn=n?new e.Database(n):new e.Database,this.conn.exec("PRAGMA foreign_keys = ON;"),this.conn.exec(Lu),this.cache=new Map,this.dirty=!1,this.inTx=!1}stmt(e){let n=this.cache.get(e);return n||(n=this.conn.prepare(e),this.cache.set(e,n)),n}all(e,...n){let o=this.stmt(e);o.bind(n.map(tr));let a=[];for(;o.step();)a.push(o.getAsObject());return o.reset(),a}get(e,...n){return this.all(e,...n)[0]??null}run(e,...n){this.stmt(e).run(n.map(tr)),this.dirty=!0;let a=this.conn.getRowsModified(),s=this.conn.exec("SELECT last_insert_rowid()")[0]?.values[0][0]??0;return{changes:a,lastInsertRowid:s}}tx(e){if(this.inTx)return e();this.conn.exec("BEGIN"),this.inTx=!0;try{let n=e();return this.conn.exec("COMMIT"),n}catch(n){throw this.conn.exec("ROLLBACK"),n}finally{this.inTx=!1}}export(){for(let e of this.cache.values())e.free();return this.cache.clear(),this.conn.export()}async persist(){return this.dirty?(this.dirty=!1,await sr(this.export()),!0):!1}close(){this.conn.close()}},tr=t=>t===void 0?null:typeof t=="boolean"?t?1:0:t;ar.exports={BrowserDatabase:es,idbGet:Au,idbPut:sr}});var Ue=G((mg,cr)=>{"use strict";var eo=[],to=[];function ir(t){eo.push(t),eo.length>400&&eo.shift()}function Mu(t){if(t instanceof Error)return t.message;try{return JSON.stringify(t)}catch{return String(t)}}function ts(t,e,n,o){let a=`${new Date().toISOString()} ${t.toUpperCase()} [${e}] ${n}${o===void 0?"":" "+Mu(o)}`;ir(a),(t==="error"||t==="warn"?console.warn:console.log)(a),t==="error"&&lr({source:e,endpoint:o?.url??null,error:o instanceof Error?o.message:n,impact:o?.impact??"desconocido"})}function lr({source:t,endpoint:e=null,error:n,impact:o="desconocido"}){let a={timestamp:new Date().toISOString(),source:t,endpoint:e,error:String(n),impact:o};return to.push(a),to.length>300&&to.shift(),ir(`ERRORLOG ${JSON.stringify(a)}`),a}var Iu=()=>{},ku=()=>{};function Fu(t){return{debug:()=>{},info:(e,n)=>ts("info",t,e,n),warn:(e,n)=>ts("warn",t,e,n),error:(e,n)=>ts("error",t,e,n)}}cr.exports={createLogger:Fu,recordError:lr,logPrediction:Iu,logApi:ku,logBuffer:eo,errorBuffer:to}});var et=G((fg,mr)=>{"use strict";var ns=me();function ur(t,e=ns.timezone){return new Intl.DateTimeFormat("en-CA",{timeZone:e,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(t*1e3))}function Cu(t=ns.timezone){return ur(Math.floor(Date.now()/1e3),t)}function dr(t,e){let n=new Date(`${t}T12:00:00Z`);return n.setUTCDate(n.getUTCDate()+e),n.toISOString().slice(0,10)}function Du(t){return typeof t=="string"&&/^\d{4}-\d{2}-\d{2}$/.test(t)&&!Number.isNaN(Date.parse(t))&&new Date(t).toISOString().slice(0,10)===t}var xu=()=>Math.floor(Date.now()/1e3);function $u(t,e=ns.timezone){let n=new Intl.DateTimeFormat("en-CA",{timeZone:e,year:"numeric",month:"2-digit",day:"2-digit"}),o=a=>{let s=Date.parse(`${a}T00:00:00Z`)/1e3;for(let i=-14*3600;i<=14*3600;i+=900){let l=s+i;if(n.format(new Date(l*1e3))===a&&n.format(new Date((l-900)*1e3))!==a)return l}return s};return[o(t),o(dr(t,1))]}mr.exports={localDate:ur,today:Cu,shiftDate:dr,isIsoDate:Du,nowSec:xu,dayRange:$u}});var gn=G((hg,fr)=>{"use strict";var{recordError:Uu}=Ue(),qu=new Set(["notstarted","inprogress","finished","postponed","canceled","unknown"]),Pu=Date.UTC(1990,0,1)/1e3,Nt=t=>typeof t=="number"&&Number.isFinite(t),os=t=>typeof t=="string"&&/^[a-z0-9_-]+:[a-z]+:[A-Za-z0-9_-]+$/.test(t),no=t=>Number.isInteger(t)&&t>=0&&t<=30,ss=class extends Error{constructor(e){super(e.join("; ")),this.errors=e}};function Gu(t){let e=[];if(!t||typeof t!="object")return["partido vac\xEDo"];os(t.id)||e.push(`id de partido inv\xE1lido: ${t.id}`),(!t.home||!os(t.home.id))&&e.push(`id de equipo local inv\xE1lido: ${t.home?.id}`),(!t.away||!os(t.away.id))&&e.push(`id de equipo visitante inv\xE1lido: ${t.away?.id}`),t.home?.id&&t.home.id===t.away?.id&&e.push("local y visitante son el mismo equipo"),(!t.home?.name||!t.away?.name)&&e.push("nombre de equipo vac\xEDo");let n=Date.now()/1e3+2*365*86400;return(!Nt(t.startTime)||t.startTime<Pu||t.startTime>n)&&e.push(`fecha/hora inv\xE1lida: ${t.startTime}`),qu.has(t.status)||e.push(`estado desconocido: ${t.status}`),t.tournament&&(!t.tournament.id||!t.tournament.name)&&e.push("torneo incompleto"),t.status==="finished"?(!no(t.homeGoals)||!no(t.awayGoals))&&e.push(`resultado inv\xE1lido en partido terminado: ${t.homeGoals}-${t.awayGoals}`):t.status==="inprogress"?(t.homeGoals!=null&&!no(t.homeGoals)&&e.push("marcador LIVE local inv\xE1lido"),t.awayGoals!=null&&!no(t.awayGoals)&&e.push("marcador LIVE visitante inv\xE1lido")):((t.homeGoals??null)!==null||(t.awayGoals??null)!==null)&&e.push("partido no terminado con marcador final"),e}var Xu={Corners:[0,40],Yellow:[0,15],Red:[0,5],Shots:[0,60],Sot:[0,40],Possession:[0,100],Fouls:[0,60],Xg:[0,10]};function Hu(t,e={}){if(!t||!t.available)return{available:!1};let n={available:!0},o=[];for(let[a,[s,i]]of Object.entries(Xu))for(let l of["home","away"]){let u=`${l}${a}`,m=t[u];if(m==null){n[u]=null;continue}!Nt(m)||m<s||m>i||!["Xg","Possession"].includes(a)&&!Number.isInteger(m)?(o.push(`${u}=${m}`),n[u]=null):n[u]=m}return n.homePossession!==null&&n.awayPossession!==null&&Math.abs(n.homePossession+n.awayPossession-100)>2&&(o.push(`posesi\xF3n ${n.homePossession}+${n.awayPossession}`),n.homePossession=n.awayPossession=null),n.homeSot!==null&&n.homeShots!==null&&n.homeSot>n.homeShots&&(o.push("tiros al arco > tiros (local)"),n.homeSot=null),n.awaySot!==null&&n.awayShots!==null&&n.awaySot>n.awayShots&&(o.push("tiros al arco > tiros (visitante)"),n.awaySot=null),o.length&&Uu({source:e.source??"validator",endpoint:e.endpoint??null,error:`estad\xEDsticas inv\xE1lidas: ${o.join(", ")}`,impact:"campos anulados; el resto de estad\xEDsticas se conserva"}),Object.entries(n).every(([a,s])=>a==="available"||s===null)&&(n.available=!1),n}function Bu(t){let e=[];return!t||typeof t!="object"?["cuota vac\xEDa"]:(["1X2","DC","OU","BTTS"].includes(t.market)||e.push(`mercado desconocido ${t.market}`),(!Nt(t.decimalOdds)||t.decimalOdds<=1.001||t.decimalOdds>1e3)&&e.push(`cuota inv\xE1lida ${t.decimalOdds}`),t.line!==void 0&&t.line!==null&&(!Nt(t.line)||t.line<0)&&e.push(`l\xEDnea inv\xE1lida ${t.line}`),e)}var as=t=>Nt(t)&&t>=0&&t<=1;function rs(t,e=""){let n=[];if(t==null)return n;if(typeof t=="number")return as(t)?n:[e||"(ra\xEDz)"];if(typeof t=="object")for(let[o,a]of Object.entries(t)){if(o==="expected"){(!Nt(a)||a<0)&&n.push(`${e}.${o}`);continue}n.push(...rs(a,e?`${e}.${o}`:o))}else n.push(e||"(ra\xEDz)");return n}function ju(t){let e=[],n=rs(t.probabilities);n.length&&e.push(`probabilidades fuera de [0,1] o no num\xE9ricas: ${n.slice(0,5).join(", ")}`);let o=t.probabilities?.["1X2"];if(o){let a=o[1]+o.X+o[2];(!["1","X","2"].every(s=>as(o[s]))||!Number.isFinite(a)||Math.abs(a-1)>.005)&&e.push(`1X2 no suma 1 (${a})`)}for(let a of["home","away"])(!Nt(t.lambdas?.[a])||t.lambdas[a]<=0)&&e.push(`\u03BB ${a} inv\xE1lido`);return t.confidence&&(!Nt(t.confidence.score)||t.confidence.score<0||t.confidence.score>100)&&e.push("confianza fuera de 0\u2013100"),e}fr.exports={validateMatch:Gu,sanitizeStats:Hu,validateOdds:Bu,validateForecastOutput:ju,isProbability:as,invalidProbabilities:rs,ValidationError:ss}});var pr=G((pg,hr)=>{"use strict";var Wu=[["predictions","calibrated","INTEGER NOT NULL DEFAULT 0"],["predictions","raw_probability","REAL"],["predictions","confidence_score","REAL"],["odds","opening_odds","REAL"],["odds","closing_odds","REAL"],["odds","opening_fetched_at","INTEGER"],["odds","closing_fetched_at","INTEGER"],["value_bets","closing_odds","REAL"],["value_bets","closing_implied_no_vig","REAL"],["value_bets","clv","REAL"]],Yu=[`CREATE TABLE IF NOT EXISTS live_final_observations (
     id INTEGER PRIMARY KEY AUTOINCREMENT, match_id TEXT NOT NULL REFERENCES matches(id),
     observed_at INTEGER NOT NULL, home_goals INTEGER NOT NULL CHECK(home_goals>=0),
