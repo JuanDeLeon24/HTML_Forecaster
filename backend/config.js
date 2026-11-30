@@ -98,6 +98,11 @@ const config = {
     // Carga inicial del histórico: temporadas completas a descargar por competición (actual + anteriores)
     bootstrapSeasons: Math.min(Math.max(int(process.env.BOOTSTRAP_SEASONS, 2), 1), 5),
   },
+  // multi - Proveedor multi-fuente que intenta múltiples proveedores en orden
+  multi: {
+    enabled: process.env.MULTI_PROVIDER_ENABLED === '1',
+    order: list(process.env.MULTI_PROVIDER_ORDER || 'api-football,football-data-co-uk,football-data,sofascore,thesportsdb,wplay'),
+  },
   scheduler: {
     enabled: process.env.SCHEDULER_ENABLED === '1',
   },
