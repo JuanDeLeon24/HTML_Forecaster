@@ -445,6 +445,44 @@ const routes = [
     return { status: r.alreadyRunning ? 409 : 202, body: r };
   }],
   ['POST', '/settle', () => ({ status: 202, body: jobs.start('settle', async () => ({ settled: await services.settle(), learned: services.learn() })) })],
+  /** Liquida resultados de una fecha específica (YYYY-MM-DD). Actualiza resultados del proveedor y liquida apuestas pendientes. */
+  ['POST', '/settle-date', async ({ query, body }) => {
+    const repos = services.getRepos();
+    const targetDate = (query && query.date) || (body && body.date);
+    if (!targetDate) throw new ApiError(400, 'Se requiere parámetro date (YYYY-MM-DD)');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) throw new ApiError(400, 'Formato de fecha inválido. Usa YYYY-MM-DD');
+    const repos2 = services.getRepos();
+    // Usar la fecha como rango para encontrar partidos terminados
+    const [from, to] = services.dayRange(targetDate);
+    const provider = getProvider();
+    const reposLocal = services.getRepos();
+    const matches = repos.matchesBetween(from, to).filter(m => m.status === 'finished' && m.home_goals !== null);
+    let settledMatches = 0, settledPredictions = 0, errors = 0;
+    for (const m of matches) {
+      try {
+        await refreshMatchResult(m.id, { provider, repos: reposLocal });
+        const n = settleMatch(reposLocal, m.id);
+        if (n > 0) {
+          settledMatches++;
+          settledPredictions += n;
+        }
+      } catch (err) {
+        errors++;
+        log.warn('No se pudo liquidar partido', { matchId: m.id, err: err.message });
+      }
+    }
+    return {
+      status: 200,
+      body: {
+        date: targetDate,
+        matchesChecked: matches.length,
+        matchesSettled: settledMatches,
+        predictionsSettled: settledPredictions,
+        errors,
+        message: `Se procesaron ${matches.length} partidos. Se liquidaron ${settledMatches} partidos con ${settledPredictions} predicciones.${errors ? ` ${errors} errores.` : ''}`
+      }
+    };
+  }],
   ['POST', '/learn', () => services.learn()],
   ['GET', '/jobs', () => jobs.list()],
   ['GET', '/jobs/:id', ({ params }) => {
