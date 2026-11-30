@@ -17,7 +17,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build:standalone
-      - run: node --check frontend/assets/live.js
+      - name: Check every frontend script before build
+        run: |
+          for file in frontend/assets/*.js standalone/*.js scripts/build-standalone.js; do node --check "$file" || exit 1; done
       - run: npm install --no-save --package-lock=false playwright
       - name: Browser smoke test (server and standalone)
         run: |
