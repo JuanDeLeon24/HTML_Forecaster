@@ -18,6 +18,8 @@ const { dispatch } = require('../backend/routes/handlers');
 const { CachedHttpClient } = require('./cachedHttp');
 const { runDailyCollection } = require('../backend/collectors');
 const { settlePending } = require('../backend/validation/settle');
+const {settleDate}=require('../backend/collectors/settleDate');
+const {isIsoDate}=require('../backend/lib/dates');
 
 let db = null;
 let storageOk = true;
@@ -155,6 +157,14 @@ async function boot() {
       db.dirty = true;
       await persist();
       return { date: data.date, settled, learned, collected, forecasted };
+    },
+    async importResults(file,date){
+      const data=JSON.parse(await file.text());
+      if(!isIsoDate(data.date)||data.date!==date)throw Error('El archivo corresponde a otra fecha; selecciona la jornada correcta');
+      const http=new CachedHttpClient(data,config.sofascore.baseUrl);
+      const provider=new SofascoreProvider({baseUrl:config.sofascore.baseUrl,http});
+      const r=await settleDate(date,{provider,repos:services.getRepos(),maxRequests:0});
+      db.dirty=true;await persist();return r;
     },
     exportDb() {
       const bytes = db.export();

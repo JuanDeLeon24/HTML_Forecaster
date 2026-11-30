@@ -77,6 +77,12 @@
     if(CFG.maxMatches>0)matches=matches.slice(0,CFG.maxMatches);
     const budget=CFG.maxRequests||150;
     const histories=[];
+    // Reserve the first enrichment requests for final results of the selected date.
+    for(const e of ofDay.filter(finished)){
+      if(n>=budget)break;
+      await get(`/event/${e.id}/statistics`).catch(()=>{});
+      if(n<budget)await get(`/event/${e.id}/incidents`).catch(()=>{});
+    }
     for(let k=1;k<=Math.min(CFG.resultDays||7,7)&&n<budget;k++){try{await get(`/sport/football/scheduled-events/${shift(date,-k)}`);}catch{}}
     // 2) Histórico de cada equipo + estadísticas
     const teams = [...new Set(matches.flatMap((e) => [e.homeTeam.id, e.awayTeam.id]))].filter(id=>!ready.has(id));

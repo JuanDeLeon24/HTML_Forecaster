@@ -27,10 +27,11 @@ function resultFromDb(repos, matchId) {
 }
 
 /** Liquida un partido ya actualizado en la base. Devuelve nº de predicciones liquidadas. */
-function settleMatch(repos, matchId) {
+function settleMatch(repos, matchId, {allowCountMarkets=true}={}) {
   const { match, stats, result } = resultFromDb(repos, matchId);
   const open = repos.openPredictionsFor(matchId);
   if (!match) return 0;
+  if(!allowCountMarkets){result.corners=null;result.cards=null;}
   if (!open.length && !(repos.openValueBets?.(matchId)||[]).length) return 0;
   if (['postponed', 'canceled'].includes(match.status)) {
     for (const p of open) repos.settlePrediction(p.id, null);

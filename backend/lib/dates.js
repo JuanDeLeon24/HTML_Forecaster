@@ -18,7 +18,7 @@ function shiftDate(isoDate, days) {
 }
 
 function isIsoDate(s) {
-  return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
+  return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0,10)===s;
 }
 
 const nowSec = () => Math.floor(Date.now() / 1000);
