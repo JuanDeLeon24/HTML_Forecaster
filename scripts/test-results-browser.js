@@ -16,11 +16,11 @@ async function main(){
    await page.waitForSelector('#settle-date',{timeout:30000});
    await page.click('#settle-date');
    await page.waitForFunction(()=>document.querySelector('#job-label')?.textContent.includes('Jornada: 0 partidos'));
-   assert.equal(await page.locator('#settle-date').isEnabled(),true);
+   await page.waitForFunction(()=>!document.querySelector('#settle-date').disabled);
    await page.evaluate(()=>{const orig=HF.api;HF.api=(p,o)=>p==='/settle-date'?Promise.resolve(undefined):orig(p,o);});
    await page.click('#settle-date');
    await page.waitForFunction(()=>document.querySelector('#job-label')?.textContent.includes('no devolvió un resumen'));
-   assert.equal(await page.locator('#settle-date').isEnabled(),true);
+   await page.waitForFunction(()=>!document.querySelector('#settle-date').disabled);
    assert.deepEqual(errors,[]);console.log('BROWSER_RESULTS_OK '+url);
    await page.close();
   }
