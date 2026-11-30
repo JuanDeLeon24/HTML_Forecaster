@@ -229,7 +229,11 @@ class WplayProvider extends BaseProvider {
   }
 
   async getOdds(matchId) {
-    await this.ensureLogin();
+    try {
+      await this.ensureLogin();
+    } catch {
+      return [];
+    }
     const eventId = String(matchId).split(':').pop();
     try {
       const url = `${this.baseUrl}/es/e/${eventId}`;
