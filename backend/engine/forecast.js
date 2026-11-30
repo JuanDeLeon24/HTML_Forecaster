@@ -31,6 +31,7 @@ const { assessQuality } = require('./quality');
 const { confidenceScore, rankIndex } = require('./confidence');
 const { evaluateValue } = require('./valueBets');
 const { explain } = require('./explain');
+const { label, legKey, FAMILY } = require('./markets');
 const { suggestCombinations, CANDIDATE_LEGS, marginal } = require('./combinations');
 const { getModelParams } = require('../learning/params');
 const { validateForecastOutput } = require('../validators');
