@@ -21,6 +21,9 @@ async function main(){
    await page.click('#settle-date');
    await page.waitForFunction(()=>document.querySelector('#job-label')?.textContent.includes('no devolvió un resumen'));
    await page.waitForFunction(()=>!document.querySelector('#settle-date').disabled);
+   const time=await page.evaluate(()=>{HF.tz='America/Bogota';return HF.dateTime(Date.parse('2026-12-01T02:30:00Z')/1000);});
+   assert.match(time,/30\/11\/2026.*21:30/);
+   await page.waitForSelector('#export-analysis');
    assert.deepEqual(errors,[]);console.log('BROWSER_RESULTS_OK '+url);
    await page.close();
   }
