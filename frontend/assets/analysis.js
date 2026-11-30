@@ -166,8 +166,15 @@ function valueTable(v) {
 
 function combosList(c) {
   if (!c || !c.length) return '<div class="muted text-sm">Ninguna combinación supera el 45% de probabilidad conjunta.</div>';
-  return c.map((x) => `<div class="mb-3"><div class="text-sm font-medium">${HF.esc(x.label)}</div>
-    <div class="text-xs muted num">Conjunta ${HF.pct(x.joint, 1)} · producto ingenuo ${HF.pct(x.naiveProduct, 1)} · riesgo ${HF.esc(x.risk)} · cuota justa ${HF.n(x.fairOdds)}</div>${HF.pbar(x.joint)}</div>`).join('');
+  return c.map((x) => {
+    const riskClass = x.riskLevel === 'high' ? 'risk-high' : x.riskLevel === 'medium' ? 'risk-medium' : 'risk-low';
+    const riskIcon = x.riskLevel === 'high' ? '⚠️' : x.riskLevel === 'medium' ? '⚠️' : '✅';
+    const riskText = x.riskLevel === 'high' ? 'ALTO RIESGO' : x.riskLevel === 'medium' ? 'RIESGO MEDIO' : 'SEGURO';
+    const issuesHtml = x.compatibilityIssues?.length ? `<div class="text-xs text-red-600 mt-1">${x.compatibilityIssues.map(i => `• ${i.reason}`).join(' · ')}</div>` : '';
+    return `<div class="mb-3"><div class="text-sm font-medium">${HF.esc(x.label)}</div>
+    <div class="text-xs muted num">Conjunta ${HF.pct(x.joint, 1)} · producto ingenuo ${HF.pct(x.naiveProduct, 1)} · riesgo ${HF.esc(x.risk)} · cuota justa ${HF.n(x.fairOdds)}</div>
+    <div class="text-xs ${riskLevel === 'high' ? 'text-red-600' : riskLevel === 'medium' ? 'text-yellow-600' : 'text-green-600'}">${riskIcon} ${riskText}</div>
+    ${issuesHtml}${HF.pbar(x.joint)}</div>`).join('');
 }
 
 const LEG_OPTIONS = [
@@ -187,6 +194,42 @@ function bindBuilder() {
     const legs = boxes.filter((x) => x.checked).map((x) => { const [market, selection, line] = x.value.split('|'); return { market, selection, line: Number(line) }; });
     const out = document.getElementById('combo-out');
     if (!legs.length) { out.innerHTML = ''; return; }
+    
+    // Validar incompatibilidades antes de consultar API
+    const issues = [];
+    for (let i = 0; i < legs.length; i++) {
+      for (let j = i + 1; j < legs.length; j++) {
+        const l1 = legs[i], l2 = legs[j];
+        // Misma selección exacta
+        if (l1.market === l2.market && l1.selection === l2.selection && l1.line === l2.line) {
+          issues.push(`Selección duplicada: ${l1.market} ${l1.selection}`);
+        }
+        // Mismo mercado, diferente selección (ej: 1 y 2 de 1X2)
+        if (l1.market === l2.market && l1.selection !== l2.selection) {
+          issues.push(`Selecciones opuestas en mismo mercado: ${l1.market} ${l1.selection} y ${l2.selection}`);
+        }
+        // Mercados correlacionados
+        const corrPairs = [
+          ['1X2', 'OU'], ['1X2', 'BTTS'], ['OU', 'BTTS'],
+          ['DC', 'OU'], ['DC', 'BTTS'],
+          ['TEAM_OU', 'OU'], ['TEAM_OU', 'DC'],
+        ];
+        const isCorr = corrPairs.some(([a, b]) => 
+          (l1.market === a && l2.market === b) || (l1.market === b && l2.market === a)
+        );
+        if (isCorr) {
+          issues.push(`Mercados correlacionados: ${l1.market} ${l1.selection} y ${l2.market} ${l2.selection}`);
+        }
+      }
+    }
+    
+    if (issues.length) {
+      out.innerHTML = `<div class="text-sm text-red-600 font-semibold">⚠️ ${issues.length} problema(s) de compatibilidad:</div>
+        ${issues.map(i => `<div class="text-xs text-red-600">• ${i}</div>`).join('')}
+        <div class="text-xs mt-2 text-gray-500">Estas selecciones pueden ser rechazadas por la casa de apuestas por estar correlacionadas.</div>`;
+      return;
+    }
+    
     try {
       const r = await HF.api('/combination', { method: 'POST', body: JSON.stringify({ matchId: data.match.id, legs }) });
       out.innerHTML = r.available ? `<div class="font-semibold">Probabilidad conjunta: <span class="num">${HF.pct(r.joint, 1)}</span> · riesgo ${HF.esc(r.risk)}</div>

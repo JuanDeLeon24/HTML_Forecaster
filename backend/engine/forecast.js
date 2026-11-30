@@ -31,7 +31,7 @@ const { assessQuality } = require('./quality');
 const { confidenceScore, rankIndex } = require('./confidence');
 const { evaluateValue } = require('./valueBets');
 const { explain } = require('./explain');
-const { label, legKey, FAMILY } = require('./markets');
+const { annotateCombinationRisk } = require('./combinationRules');
 const { suggestCombinations, CANDIDATE_LEGS, marginal } = require('./combinations');
 const { getModelParams } = require('../learning/params');
 const { validateForecastOutput } = require('../validators');
@@ -281,7 +281,7 @@ function forecastMatch(match, { repos, ratings, params, health = {} }) {
   output.legConfidence = Object.fromEntries(candidates.map((c) => [legKey(c), c.confidenceScore]));
   output.alternatives = candidates.slice(1, 6).map(({ confidenceDetail, ...c }) => c);
   if (output.pick) delete output.pick.confidenceDetail;
-  output.combinations = suggestCombinations(output);
+  output.combinations = annotateCombinationRisk(suggestCombinations(output));
 
   // --- Explicabilidad: aporte de cada factor a la probabilidad del favorito (ablación)
   const favKey = probabilities['1X2'][1] >= probabilities['1X2'][2] ? '1' : '2';

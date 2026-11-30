@@ -68,3 +68,6 @@ table.dataTable.display tbody tr.odd > .sorting_1, table.dataTable.display tbody
 table.dataTable tbody tr > * { box-shadow: none !important; }
 .scroll-x > table.t { min-width: 680px; }
 .q-Ap { background: var(--good); color: #fff; }
+.risk-high { color: var(--bad); font-weight: 600; }
+.risk-medium { color: var(--warn); font-weight: 600; }
+.risk-low { color: var(--good); font-weight: 600; }
