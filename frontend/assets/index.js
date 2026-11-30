@@ -1,7 +1,7 @@
 /* Dashboard principal: partidos del día + rankings Top 10 + recolección. */
 HF.pages.index = (root) => {
 const $ = (id) => document.getElementById(id);
-const state = { date: HF.param('date') || HF.today(), matches: [], rankings: null, tab: 'confidence', suggestion: null };
+const state = { date: HF.param('date') || HF.today(), matches: [], rankings: null, tab: 'opportunities', suggestion: null, coverageMode:'all', minProbability:65 };
 root.innerHTML = `
   <section class="flex flex-wrap items-end gap-3">
     <div>
@@ -12,12 +12,14 @@ root.innerHTML = `
       <button class="btn btn-ghost" id="prev" aria-label="Día anterior">‹</button>
       <input type="date" id="date">
       <button class="btn btn-ghost" id="next" aria-label="Día siguiente">›</button>
+      <select id="coverage-mode" aria-label="Cobertura de jornada"><option value="all">Toda la jornada</option><option value="selected">Torneos seleccionados</option></select>
       ${HF.standalone
     ? `<button class="btn btn-ghost" id="collect" title="Conexión directa: Sofascore suele rechazarla (HTTP 403)">Conexión directa</button>
       <label class="btn" style="cursor:pointer" title="Importar el archivo descargado con el recolector desde sofascore.com">Importar datos (.json)<input type="file" id="import-json" accept=".json,application/json" class="hidden"></label>`
     : '<button class="btn" id="collect">Recolectar y pronosticar</button>'}
+      <button class="btn btn-ghost" id="settle-date" title="Actualizar marcador, estado y resultados de los pronósticos guardados">Actualizar resultados</button>
+      ${HF.standalone?'<label class="btn btn-ghost" style="cursor:pointer">Importar resultados (.json)<input type="file" id="import-results" accept=".json,application/json" class="hidden"></label>':''}
       <button class="btn btn-ghost" id="notify" title="Abre WhatsApp Web con el Top 10 y las apuestas de valor ya escritos">Enviar por WhatsApp</button>
-      <button class="btn btn-ghost" id="settle-date" title="Actualizar resultados de partidos terminados y liquidar apuestas">Actualizar resultados</button>
       <button class="btn btn-ghost" id="notify-cfg" title="Cambiar el número de destino" aria-label="Cambiar número de WhatsApp">⚙</button>
     </div>
   </section>
@@ -27,10 +29,12 @@ root.innerHTML = `
     3) Vuelve aquí y pulsa <b>«Importar datos (.json)»</b>.</div>` : ''}
   <div id="bootstrap-banner"></div>
   <div id="date-hint"></div>
+  <div id="coverage" class="panel panel-b text-sm"></div>
   <div id="job" class="hidden panel panel-b space-y-2"><div class="text-sm" id="job-label"></div><div class="progress"><div id="job-bar" style="width:0"></div></div></div>
   <section class="grid grid-cols-2 md:grid-cols-4 gap-3" id="kpis"></section>
   <section class="panel">
-    <div class="panel-h"><h2>Top 10</h2><div class="tabs" id="rank-tabs"></div></div>
+    <div class="panel-h"><h2>Rankings y opciones</h2><div class="tabs" id="rank-tabs"></div></div>
+    <div class="panel-b flex flex-wrap gap-2 items-center"><label>Probabilidad mínima (opciones): <input type="number" id="min-prob" min="0" max="100" value="65" class="w-20"> %</label><span class="text-xs muted">Estimaciones individuales; no son valor confirmado ni una recomendación de combinarlas.</span></div>
     <div class="scroll-x" id="rank-body"></div>
   </section>
   <section class="panel">
@@ -42,7 +46,7 @@ root.innerHTML = `
   <p class="text-xs muted">Las probabilidades son estimaciones estadísticas, no certezas. Confianza 0–100 (A+ ≥ 90, A ≥ 80, B ≥ 70, C ≥ 60, D): calidad del dato, acuerdo entre modelos, calibración y precisión del mercado y consistencia de los equipos. El ranking ordena por probabilidad × (0.5 + 0.5 × confianza/100).</p>`;
 
 const TABS = [
-  ['confidence', 'Mayor confianza'], ['value', 'Mejor valor (EV)'], ['combinations', 'Combinaciones'],
+  ['confidence', 'Top confianza'], ['opportunities','Todas las opciones'], ['value', 'Mejor valor (EV)'], ['combinations', 'Combinaciones'],
   ['btts', 'BTTS'], ['over', 'Over 2.5'], ['under', 'Under 2.5'], ['corners', 'Corners +8.5'], ['cards', 'Tarjetas +3.5'],
 ];
 
@@ -61,8 +65,9 @@ async function load() {
   $('matches').innerHTML = '<div class="empty">Cargando…</div>';
   try {
     const [m, r, perf, health] = await Promise.all([HF.api(`/matches?date=${state.date}`), HF.api(`/rankings?date=${state.date}`), HF.api('/performance').catch(() => null), HF.api('/health').catch(() => null)]);
-    state.matches = m.matches; state.rankings = r; state.perf = perf; state.suggestion = m.nearest || null;
-    renderBootstrap(health); renderDateHint();
+    if(m.date!==state.date)return;
+    state.matches = m.matches; state.coverage=m.coverage; state.rankings = r; state.perf = perf; state.suggestion = m.nearest || null;
+    renderBootstrap(health); renderDateHint();renderCoverage();
     renderKpis(); renderTabs(); renderRanking(); renderMatches();
   } catch (e) {
     $('matches').innerHTML = `<div class="empty">Error: ${HF.esc(e.message)}</div>`;
@@ -110,6 +115,16 @@ async function runJob(path, labelText, done) {
   load();
 }
 
+function renderCoverage(){
+ const c=state.coverage?.coverage;
+ const matches=state.matches,ok=matches.filter(m=>m.forecast?.status==='ok').length;
+ const insufficient=matches.filter(m=>m.forecast?.status==='insufficient').length;
+ const started=matches.filter(m=>m.status!=='notstarted').length;
+ $('coverage').textContent=(c?'Fuente: '+c.received+' detectados · '+c.competitions+' torneos · '+c.rejected+' rechazados · '+c.selected+' seleccionados para enriquecer. ':'Sin diagnóstico de recolección para esta fecha. ')+matches.length+' guardados · '+ok+' pronosticados · '+insufficient+' insuficientes · '+started+' no programados. '+(state.coverage?.budgetReached?'Presupuesto agotado: vuelve a recolectar para completar datos. ':'')+(c?.blockedBySource?'Otra fuente ya ocupaba la fecha; no se mezclaron identificadores. ':'')+(c?.excludedByCompetition?'Sin enriquecimiento por filtro: '+c.excludedByCompetition+'. ':'')+'Cobertura limitada a la fuente disponible.';
+}
+function visibleOptions(m){
+ return (m.forecast?.opportunities||[]).filter(o=>o.probability>=state.minProbability/100);
+}
 function renderKpis() {
   const fc = state.matches.filter((m) => m.forecast?.status === 'ok');
   const ins = state.matches.filter((m) => m.forecast?.status === 'insufficient').length;
@@ -136,7 +151,15 @@ function renderTabs() {
   $('rank-tabs').querySelectorAll('button').forEach((b) => { b.onclick = () => { state.tab = b.dataset.k; renderTabs(); renderRanking(); }; });
 }
 
+const resultLabel=s=>({won:'Acertado',lost:'Fallado',void:'Anulado',pending:'Pendiente',unrecorded:'Sin registro'})[s]||'—';
+const matchStatus=s=>({finished:'Finalizado',inprogress:'En vivo',notstarted:'Programado',postponed:'Aplazado',canceled:'Cancelado',unknown:'Desconocido'})[s]||'Desconocido';
+const resultBadge=s=>`<span class="${s==='won'?'ok':s==='lost'?'ko':'muted'}">${resultLabel(s)}</span>`;
 function renderRanking() {
+  if(state.tab==='opportunities'){
+    const rows=state.matches.filter(m=>m.forecast?.status==='ok').flatMap(m=>visibleOptions(m).map(o=>({...o,matchId:m.id,match:m.home+' vs '+m.away,tournament:m.tournament,status:m.status}))).sort((a,b)=>b.probability-a.probability);
+    HF.table($('rank-body'),{columns:['Partido','Mercado','Prob.','Confianza','Cuota registrada','Estado','Resultado'],sortCol:2,rows:rows.map(o=>({text:[o.match,o.tournament,o.label,o.status].join(' '),sort:[o.match,o.label,o.probability,o.confidenceScore??-1,o.odds??-1,o.status,resultLabel(o.result)],cells:[`<a href="${HF.link('analysis',{id:o.matchId})}">${HF.esc(o.match)}</a><div class="text-xs muted">${HF.esc(o.tournament||'')}</div>`,HF.esc(o.label),HF.pct(o.probability,1),o.confidenceScore==null?'—':String(o.confidenceScore),o.odds==null?'—':HF.n(o.odds),HF.esc(matchStatus(o.status)),resultBadge(o.result)]}))});
+    return;
+  }
   const list = state.rankings?.[state.tab] || [];
   if (!list.length) {
     const msg = state.tab === 'value' ? 'No hay cuotas registradas con valor esperado positivo para esta fecha.' : `Sin pronósticos para esta fecha. Pulsa “Recolectar y pronosticar”${HF.standalone ? ' o importa los datos descargados desde sofascore.com (ver «Datos y ajustes»)' : ''}.`;
@@ -163,42 +186,18 @@ function renderMatches() {
     $('matches').innerHTML = `<div class="empty">${state.matches.length ? 'Ningún partido coincide con el filtro.' : 'No hay partidos guardados para esta fecha. Pulsa “Recolectar y pronosticar” para descargarlos.'}</div>`;
     return;
   }
-  $('matches').innerHTML = `<table class="t"><thead><tr><th>Hora</th><th>Partido</th><th>Estado</th><th>1 · X · 2</th><th>λ goles</th><th>O2.5</th><th>BTTS</th><th>Pick</th><th>Confianza</th><th>Estado apuesta</th></tr></thead><tbody>${rows.map((m) => {
+  $('matches').innerHTML = `<table class="t"><thead><tr><th>Hora</th><th>Partido</th><th>1 · X · 2</th><th>λ goles</th><th>O2.5</th><th>BTTS</th><th>Opciones por partido</th><th>Confianza</th></tr></thead><tbody>${rows.map((m) => {
     const f = m.forecast;
-    const score = m.homeGoals !== null ? `<span class="font-semibold num">${m.homeGoals}-${m.awayGoals}</span>` : '';
-    const status = m.status === 'finished' ? '<span class="text-xs muted" style="color:var(--good)">Terminado</span>' : m.status === 'inprogress' ? '<span class="text-xs muted" style="color:var(--accent)">En vivo</span>' : '<span class="text-xs muted">Programado</span>';
+    const score = Number.isInteger(m.homeGoals)&&Number.isInteger(m.awayGoals) ? `<span class="font-semibold num">${m.homeGoals}-${m.awayGoals}</span>` : '';
     let cells;
-    if (!f) cells = '<td colspan="5" class="muted text-xs">Sin pronóstico (partido ya iniciado o datos no recolectados)</td><td></td><td></td>';
-    else if (f.status !== 'ok') cells = `<td colspan="5" class="text-xs" style="color:var(--warn)">${HF.esc(f.reason)}</td><td>${HF.qBadge(f.quality.grade, f.quality.score)}</td><td></td>`;
-    else {
-      // Determinar si el pick acertó
-      let pickResult = '';
-      if (f.pick && m.homeGoals !== null && m.awayGoals !== null) {
-        const { market, selection, line } = f.pick;
-        const hg = m.homeGoals, ag = m.awayGoals;
-        let won = false;
-        if (market === '1X2') {
-          won = (selection === '1' && hg > ag) || (selection === 'X' && hg === ag) || (selection === '2' && hg < ag);
-        } else if (market === 'OU') {
-          const total = hg + ag;
-          won = (selection === 'over' && total > line) || (selection === 'under' && total < line);
-        } else if (market === 'BTTS') {
-          won = (selection === 'yes' && hg > 0 && ag > 0) || (selection === 'no' && (hg === 0 || ag === 0));
-        } else if (market === 'DC') {
-          won = (selection === '1X' && hg >= ag) || (selection === 'X2' && hg <= ag) || (selection === '12' && hg !== ag);
-        }
-        pickResult = won ? '<span class="text-xs" style="color:var(--good)">✓ Acertado</span>' : '<span class="text-xs" style="color:var(--bad)">✗ Fallado</span>';
-      } else if (f.pick && m.homeGoals === null) {
-        pickResult = '<span class="text-xs muted">Pendiente</span>';
-      }
-      cells = `<td>${HF.bar3(f.p1X2)}<div class="text-xs muted num mt-1">${HF.pct(f.p1X2[1])} · ${HF.pct(f.p1X2.X)} · ${HF.pct(f.p1X2[2])}</div></td>
-        <td class="num text-xs">${HF.n(f.lambdas.home)} – ${HF.n(f.lambdas.away)}</td>
-        <td class="num">${HF.pct(f.over25)}</td><td class="num">${HF.pct(f.btts)}</td>
-        <td class="text-xs">${f.pick ? `${HF.esc(f.pick.label)} <b class="num">${HF.pct(f.pick.probability)}</b>` : '—'}</td>
-        <td>${f.confidence ? HF.cBadge(f.confidence.grade, f.confidence.score) : HF.qBadge(f.quality.grade, f.quality.score)}</td>
-        <td class="text-xs">${pickResult}</td>`;
-    }
-    return `<tr><td class="num">${HF.time(m.startTime)}<div class="text-xs muted">${status}</div></td>
+    if (!f) cells = '<td colspan="5" class="muted text-xs">Sin pronóstico (partido ya iniciado o datos no recolectados)</td><td></td>';
+    else if (f.status !== 'ok') cells = `<td colspan="5" class="text-xs" style="color:var(--warn)">${HF.esc(f.reason)}</td><td>${HF.qBadge(f.quality.grade, f.quality.score)}</td>`;
+    else cells = `<td>${HF.bar3(f.p1X2)}<div class="text-xs muted num mt-1">${HF.pct(f.p1X2[1])} · ${HF.pct(f.p1X2.X)} · ${HF.pct(f.p1X2[2])}</div></td>
+      <td class="num text-xs">${HF.n(f.lambdas.home)} – ${HF.n(f.lambdas.away)}</td>
+      <td class="num">${HF.pct(f.over25)}</td><td class="num">${HF.pct(f.btts)}</td>
+      <td class="text-xs">${f.pick ? `<div><b>Principal:</b> ${HF.esc(f.pick.label)} <b class="num">${HF.pct(f.pick.probability)}</b> · ${resultBadge(f.pickResult)}</div>` : '—'}<details><summary>${visibleOptions(m).length} opciones ≥ ${state.minProbability}%</summary>${visibleOptions(m).map(o=>`<div>${HF.esc(o.label)} · <b>${HF.pct(o.probability,1)}</b>${o.odds==null?' · sin cuota':' · cuota '+HF.n(o.odds)} · ${resultBadge(o.result)}</div>`).join('')||'No hay opciones en el filtro.'}</details></td>
+      <td>${f.confidence ? HF.cBadge(f.confidence.grade, f.confidence.score) : HF.qBadge(f.quality.grade, f.quality.score)}</td>`;
+    return `<tr><td class="num">${HF.time(m.startTime)}<div class="text-xs muted">${HF.esc(matchStatus(m.status))}</div></td>
       <td><a href="${HF.link('analysis', { id: m.id })}">${HF.esc(m.home)} vs ${HF.esc(m.away)}</a> ${score}<div class="text-xs muted">${HF.esc(m.category ? m.category + ' · ' : '')}${HF.esc(m.tournament || '')}</div></td>${cells}</tr>`;
   }).join('')}</tbody></table>`;
 }
@@ -208,7 +207,7 @@ async function collect() {
   $('job').classList.remove('hidden');
   $('job-label').textContent = 'Iniciando recolección…';
   try {
-    const { job } = await HF.api('/collect', { method: 'POST', body: JSON.stringify({ date: state.date }) });
+    const { job } = await HF.api('/collect', { method: 'POST', body: JSON.stringify({ date: state.date,coverageMode:$('coverage-mode').value }) });
     for (;;) {
       await new Promise((r) => setTimeout(r, 1500));
       const j = await HF.api(`/jobs/${job.id}`);
@@ -219,7 +218,7 @@ async function collect() {
       if (j.status === 'done') {
         const c = j.result.collected; const f = j.result.forecasted;
         HF.refreshHealth();
-        $('job-label').textContent = `Listo: ${c.matches} partidos, ${c.teams} equipos, ${c.statsFetched} estadísticas nuevas, ${c.errors.length} errores · ${f.forecasted} pronósticos, ${f.insufficient} con muestra insuficiente.${c.mixedSources ? ' La fecha ya tenía partidos de otra fuente: se conservaron para no duplicar.' : ''}`;
+        $('job-label').textContent = `Listo: ${c.matches} partidos, ${c.teams} equipos, ${c.statsFetched} estadísticas nuevas, ${c.errors.length} errores · ${f.forecasted} pronósticos, ${f.insufficient} con muestra insuficiente, ${f.skippedStarted} ya iniciados/no programados.${c.budgetReached?' Presupuesto alcanzado.':''}${c.mixedSources ? ' La fecha ya tenía partidos de otra fuente: se conservaron para no duplicar.' : ''}`;
         break;
       }
       if (j.status === 'error') { $('job-label').textContent = `Error: ${j.error}`; break; }
@@ -229,35 +228,29 @@ async function collect() {
   }
   $('collect').disabled = false;
   await load();
-  // Si el día elegido no tenía partidos, mostrar el más cercano con datos en vez de una pantalla vacía.
-  if (!state.matches.length && state.suggestion) {
-    const s = state.suggestion;
-    $('job-label').textContent += ` No había partidos el ${HF.dateLabel(state.date)}; te muestro el ${HF.dateLabel(s.date)} (${s.count} partido${s.count === 1 ? '' : 's'}).`;
-    setDate(s.date);
-  }
+
 }
 
 $('date').onchange = (e) => setDate(e.target.value);
 $('prev').onclick = () => shift(-1);
 $('next').onclick = () => shift(1);
 $('collect').onclick = collect;
-async function settleDate() {
-  const date = state.date;
-  $('settle-date').disabled = true;
-  $('job').classList.remove('hidden');
-  $('job-label').textContent = 'Actualizando resultados…';
-  $('job-bar').style.width = '0%';
-  try {
-    const r = await HF.api('/settle-date', { method: 'POST', body: JSON.stringify({ date }) });
-    $('job-label').textContent = r.body.message || `Listo: ${r.body.matchesSettled} partidos liquidados, ${r.body.predictionsSettled} predicciones.`;
-    $('job-bar').style.width = '100%';
+async function updateResults(file=null){
+  const date=state.date,btn=$('settle-date');
+  btn.disabled=true;
+  $('job').classList.remove('hidden');$('job-bar').style.width='0%';
+  $('job-label').textContent='Actualizando resultados de '+HF.dateLabel(date)+'…';
+  try{
+    const r=file?await HF.standalone.importResults(file,date):await HF.api('/settle-date',{method:'POST',body:JSON.stringify({date})});
+    $('job-label').textContent=r.message+(r.issues?.length?' '+r.issues.slice(0,3).map(x=>x.match+': '+x.error).join(' | '):'')+(HF.standalone&&r.errors?' · Si la conexión directa falla, importa resultados desde el recolector.':'');
+    $('job-bar').style.width='100%';
+    HF.refreshHealth();
     await load();
-  } catch (e) {
-    $('job-label').textContent = `Error: ${e.message}`;
-  }
-  $('settle-date').disabled = false;
+  }catch(e){$('job-label').textContent='Error: '+e.message+(HF.standalone?' · Puedes importar un JSON de resultados del recolector.':'');}
+  finally{btn.disabled=false;}
 }
-$('settle-date').onclick = settleDate;
+$('settle-date').onclick=()=>updateResults();
+if(HF.standalone)$('import-results').onchange=e=>{const file=e.target.files[0];if(file)updateResults(file);e.target.value='';};
 $('notify').onclick = async () => {
   $('job').classList.remove('hidden');
   $('job-bar').style.width = '0';
@@ -301,6 +294,9 @@ async function importJson(file) {
   }
   load();
 }
+$('coverage-mode').value=HF.standalone?.config?.collection?.coverageMode||'all';
+$('coverage-mode').onchange=()=>{if(HF.standalone)HF.standalone.saveSettings({coverageMode:$('coverage-mode').value});};
+$('min-prob').onchange=()=>{state.minProbability=Math.max(0,Math.min(100,Number($('min-prob').value)||0));$('min-prob').value=state.minProbability;renderRanking();renderMatches();};
 $('filter').oninput = renderMatches;
 $('only-fc').onchange = renderMatches;
 setDate(state.date);

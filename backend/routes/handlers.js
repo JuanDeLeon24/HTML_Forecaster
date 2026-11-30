@@ -20,7 +20,8 @@ const { fullReport, monitoring } = require('../validation/metrics');
 const { runBacktests } = require('../backtesting');
 const { collect1X2, blendLoss } = require('../learning/weights');
 const { detectDrift } = require('../learning/walkForward');
-const { label } = require('../engine/markets');
+const { label, legKey } = require('../engine/markets');
+const { settleDate } = require('../collectors/settleDate');
 const { getModelParams } = require('../learning/params');
 
 class ApiError extends Error {
@@ -68,14 +69,17 @@ const routes = [
     const forecasts = new Map(repos.forecastsBetween(from, to).map((f) => [f.matchId, f]));
     const matches = repos.matchesBetween(from, to).map((m) => {
       const f = forecasts.get(m.id);
+      const settled=new Map(f?repos.predictionsForForecast(f.id).map(p=>[legKey(p),p]):[]);
+      const gradeLeg=leg=>{const p=settled.get(legKey(leg));return !p?'unrecorded':p.void?'void':m.status==='finished'&&p.outcome===1?'won':m.status==='finished'&&p.outcome===0?'lost':'pending';};
       return {
         id: m.id, startTime: m.start_time, status: m.status, tournament: m.tournament_name, category: m.tournament_category,
-        home: m.home_name, away: m.away_name, homeGoals: m.home_goals, awayGoals: m.away_goals,
+        home: m.home_name, away: m.away_name, homeGoals: m.home_goals, awayGoals: m.away_goals, updatedAt:m.updated_at, provider:m.provider,
         forecast: f ? {
           status: f.output.status, reason: f.output.reason ?? null, createdAt: f.createdAt,
-          p1X2: f.output.probabilities?.['1X2'] ?? null, over25: f.output.probabilities?.OU.over['2.5'] ?? null,
+          p1X2: f.output.probabilities?.['1X2'] ?? null, over25: f.output.probabilities?.OU?.over?.['2.5'] ?? null,
           btts: f.output.probabilities?.BTTS?.yes ?? null, pick: f.output.pick ?? null, lambdas: f.output.lambdas ?? null,
-          opportunities:opportunitiesFor(f),
+          opportunities:opportunitiesFor(f).map(o=>({...o,result:gradeLeg(o)})),
+          pickResult:f.output.pick?gradeLeg(f.output.pick):null,
           quality: { score: f.quality.score, grade: f.quality.grade },
           confidence: f.output.confidence ? { score: f.output.confidence.score, grade: f.output.confidence.grade } : null,
         } : null,
@@ -302,43 +306,10 @@ const routes = [
     return { status: r.alreadyRunning ? 409 : 202, body: r };
   }],
   ['POST', '/settle', () => ({ status: 202, body: jobs.start('settle', async () => ({ settled: await services.settle(), learned: services.learn() })) })],
-  /** Liquida resultados de una fecha específica (YYYY-MM-DD). Actualiza resultados del proveedor y liquida apuestas pendientes. */
-  ['POST', '/settle-date', async ({ query, body }) => {
-    const repos = services.getRepos();
-    const targetDate = (query && query.date) || (body && body.date);
-    if (!targetDate) throw new ApiError(400, 'Se requiere parámetro date (YYYY-MM-DD)');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) throw new ApiError(400, 'Formato de fecha inválido. Usa YYYY-MM-DD');
-    const repos2 = services.getRepos();
-    // Usar la fecha como rango para encontrar partidos terminados
-    const [from, to] = services.dayRange(targetDate);
-    const provider = getProvider();
-    const reposLocal = services.getRepos();
-    const matches = repos.matchesBetween(from, to).filter(m => m.status === 'finished' && m.home_goals !== null);
-    let settledMatches = 0, settledPredictions = 0, errors = 0;
-    for (const m of matches) {
-      try {
-        await refreshMatchResult(m.id, { provider, repos: reposLocal });
-        const n = settleMatch(reposLocal, m.id);
-        if (n > 0) {
-          settledMatches++;
-          settledPredictions += n;
-        }
-      } catch (err) {
-        errors++;
-        log.warn('No se pudo liquidar partido', { matchId: m.id, err: err.message });
-      }
-    }
-    return {
-      status: 200,
-      body: {
-        date: targetDate,
-        matchesChecked: matches.length,
-        matchesSettled: settledMatches,
-        predictionsSettled: settledPredictions,
-        errors,
-        message: `Se procesaron ${matches.length} partidos. Se liquidaron ${settledMatches} partidos con ${settledPredictions} predicciones.${errors ? ` ${errors} errores.` : ''}`
-      }
-    };
+  ['POST','/settle-date',async({query,body})=>{
+    const date=query.date??body?.date;
+    if(!isIsoDate(date))throw new ApiError(400,'Fecha inválida, use YYYY-MM-DD');
+    return settleDate(date,{provider:getProvider(),repos:services.getRepos(),maxRequests:config.collection.maxRequestsPerRun??85});
   }],
   ['POST', '/learn', () => services.learn()],
   ['GET', '/jobs', () => jobs.list()],
