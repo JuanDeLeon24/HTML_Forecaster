@@ -24,6 +24,7 @@ root.innerHTML = `
   <div id="msg" class="text-sm muted"></div>
   <section class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3" id="kpis"></section>
   <div id="drift"></div>
+  <section class="panel"><div class="panel-h"><h2>Auditoría de aciertos (pick principal)</h2></div><div class="panel-b space-y-3" id="accuracy-audit"></div></section>
   <div class="grid lg:grid-cols-2 gap-5">
     <section class="panel"><div class="panel-h"><h2>Calibración</h2><span class="text-xs muted">ideal: puntos sobre la diagonal</span></div><div class="panel-b"><div style="height:300px"><canvas id="calib"></canvas></div></div></section>
     <section class="panel"><div class="panel-h"><h2>Por mercado</h2></div><div class="scroll-x" id="bymarket"></div></section>
@@ -57,11 +58,23 @@ async function load() {
     [report, bt] = await Promise.all([HF.api(`/performance?${q}`), HF.api('/backtesting')]);
     render();
     renderExtra();
+    renderAccuracy();
   } catch (e) { $('msg').textContent = `Error: ${e.message}`; }
 }
 
 const ci = (c, d) => (c ? `IC95 ${HF.n(c.low, d)}–${HF.n(c.high, d)}` : '');
 
+function renderAccuracy(){
+  const el=$('accuracy-audit'),a=report?.predictionAudit;
+  if(!a){el.textContent='Auditoría no disponible en esta versión del servidor.';return;}
+  const pct=x=>HF.pct(x,1),ci=x=>x? pct(x.low)+' – '+pct(x.high):'—';
+  const table=(headers,rows)=>'<div class="scroll-x"><table class="t"><thead><tr>'+headers.map(h=>'<th>'+HF.esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+HF.esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+  el.innerHTML='<div class="grid grid-cols-2 md:grid-cols-4 gap-3">'+[['Aciertos reales',pct(a.hitRate)],['Aciertos / picks',a.wins+' / '+a.n],['IC95 Wilson',ci(a.interval)],['Cobertura evaluada',pct(a.coverage)]].map(([l,v])=>'<div class="panel kpi"><div class="l">'+HF.esc(l)+'</div><div class="v">'+HF.esc(v)+'</div></div>').join('')+'</div>'+
+  '<p class="text-xs muted">Última versión anterior al inicio; un pick por partido. Sin cuotas como requisito. Cobertura sobre partidos con filas válidas liquidadas dentro del filtro; no sobre todos los partidos programados. IC orientativo, no garantiza independencia entre partidos. Filas inválidas: '+a.invalidRows+'; partidos ambiguos excluidos: '+a.ambiguousMatches+'.</p>'+
+  '<h3 class="font-bold">Sensibilidad a umbrales (descriptiva, no validación futura)</h3>'+table(['Probabilidad mínima','N','Aciertos','IC95','Cobertura de picks','Brier'],a.thresholds.map(x=>[pct(x.threshold),x.n,pct(x.hitRate),ci(x.interval),pct(x.coverage),HF.n(x.brier,3)]))+
+  ['byMarket','byTournament','bySelection'].map((k,i)=>'<details '+(i===0?'open':'')+'><summary class="font-bold">'+['Por mercado','Por liga','Por selección y línea'][i]+'</summary>'+table(['Grupo','N','Aciertos','IC95','P media','Brier'],a[k].map(x=>[x.name,x.n,pct(x.hitRate),ci(x.interval),pct(x.meanProbability),HF.n(x.brier,3)]))+'</details>').join('')+
+  '<h3 class="font-bold">Comparador 1X2 · muestras pareadas</h3><p class="text-xs muted">Cada candidato se compara con el ensamble en los mismos partidos, no es una autorización automática de cambio.</p>'+table(['Modelo','N','Aciertos modelo','Aciertos ensamble','Brier modelo','Brier ensamble','Log loss modelo','Log loss ensamble'],(report.modelComparison||[]).map(x=>[x.name,x.n,pct(x.hitRate),pct(x.baselineHitRate),HF.n(x.brier,3),HF.n(x.baselineBrier,3),HF.n(x.logLoss,3),HF.n(x.baselineLogLoss,3)]));
+}
 function render() {
   const o = report.overall;
   const pk = report.picks;
@@ -183,3 +196,4 @@ $('csv-value').onclick = () => HF.exportCsv('value').catch((e) => { $('msg').tex
 HF.onTheme = () => report && drawCalibration();
 load();
 };
+
