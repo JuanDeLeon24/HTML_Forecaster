@@ -168,7 +168,7 @@ function createRepositories(db) {
       ORDER BY m.start_time DESC LIMIT ?`, homeId, awayId, awayId, homeId, beforeSec, limit);
   }
 
-  function hasStats(matchId) { return !!db.get('SELECT 1 AS x FROM match_stats WHERE match_id=?', matchId); }
+  function hasStats(matchId) { return !!db.get('SELECT 1 AS x FROM match_stats WHERE match_id=? AND available=1', matchId); }
 
   function allFinishedMatches(beforeSec = 2 ** 31) {
     return db.all(`SELECT id, tournament_id, start_time, home_team_id, away_team_id, home_goals, away_goals

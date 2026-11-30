@@ -5,8 +5,8 @@ function report(rows) {
   // Earliest available capture per match and 15-minute band, regardless of recorded observations.
   const ordered=[...rows].sort((a,b)=>a.captured_at-b.captured_at||a.id-b.id);
   for(const row of ordered){
-    const x=row.payload, l=x.live, p=l?.probabilities?.['1X2'];
-    if(!p||l.minuteEstimated||!Number.isFinite(l.minute)||l.minute<0||l.minute>=90||x.match.status!=='inprogress'||!Number.isInteger(row.final_home)||!Number.isInteger(row.final_away)||row.final_home<x.match.home_goals||row.final_away<x.match.away_goals)continue;
+    const x=row.payload, l=x?.live, p=l?.probabilities?.['1X2'];
+    if(!p||l.minuteEstimated||!Number.isFinite(l.minute)||l.minute<0||l.minute>=90||x.match?.status!=='inprogress'||!Number.isInteger(row.final_home)||!Number.isInteger(row.final_away)||!Number.isInteger(x.match.home_goals)||!Number.isInteger(x.match.away_goals)||row.final_home<x.match.home_goals||row.final_away<x.match.away_goals)continue;
     const v=[p['1'],p.X,p['2']];
     if(!v.every(z=>Number.isFinite(z)&&z>=0&&z<=1)||Math.abs(v.reduce((a,b)=>a+b,0)-1)>1e-6)continue;
     const band=Math.floor(l.minute/15)*15, model=l.modelVersion||'unknown', key=model+'|'+band, matchKey=row.match_id+'|'+key;

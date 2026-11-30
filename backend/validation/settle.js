@@ -13,6 +13,7 @@ const log = createLogger('settle');
 
 function resultFromDb(repos, matchId) {
   const m = repos.getMatch(matchId);
+  if(!m)return {match:null,stats:null,result:null};
   const s = repos.statsFor(matchId);
   const has = s && s.available === 1;
   return {
@@ -35,7 +36,7 @@ function settleMatch(repos, matchId) {
     for (const p of open) repos.settlePrediction(p.id, null);
     return 0;
   }
-  if (match.status !== 'finished' || match.home_goals === null) return 0;
+  if (match.status !== 'finished' || !Number.isInteger(match.home_goals)||!Number.isInteger(match.away_goals)) return 0;
   let n = 0;
   for (const p of open) {
     const outcome = settle({ market: p.market, selection: p.selection, line: p.line }, result);

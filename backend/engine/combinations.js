@@ -14,26 +14,27 @@ function marginal(output, leg) {
   if(!p||!leg||!Object.hasOwn(FAMILY,leg.market))return undefined;
   const allowed={'1X2':['1','X','2'],DC:['1X','X2','12'],OU:['over','under'],BTTS:['yes','no'],TEAM_OU:['home','away'],CORNERS:['over','under'],CARDS:['over','under']};
   if(!allowed[leg.market].includes(leg.selection))return undefined;
+  if(['1X2','DC','BTTS'].includes(leg.market)?(leg.line??0)!==0:!Number.isFinite(leg.line)||leg.line<0||leg.line%1!==.5)return undefined;
   switch (leg.market) {
-    case '1X2': return p['1X2'][leg.selection];
-    case 'DC': return p.DC[leg.selection];
+    case '1X2': return p['1X2']?.[leg.selection];
+    case 'DC': return p.DC?.[leg.selection];
     case 'OU': {
       // Una cuota puede traer una línea que el modelo no calcula (p. ej. 2.25): sin
       // probabilidad no hay apuesta de valor, y `1 - undefined` daría NaN.
-      const over = p.OU.over[leg.line];
+      const over = p.OU?.over?.[leg.line];
       if (over === undefined || over === null) return undefined;
       return leg.selection === 'over' ? over : 1 - over;
     }
-    case 'BTTS': return p.BTTS[leg.selection];
-    case 'TEAM_OU': return p.TEAM_OU[leg.selection]?.[leg.line];
-    case 'CORNERS': return p.CORNERS ? (leg.selection === 'over' ? p.CORNERS.over[leg.line] : 1 - p.CORNERS.over[leg.line]) : undefined;
-    case 'CARDS': return p.CARDS ? (leg.selection === 'over' ? p.CARDS.over[leg.line] : 1 - p.CARDS.over[leg.line]) : undefined;
+    case 'BTTS': return p.BTTS?.[leg.selection];
+    case 'TEAM_OU': return p.TEAM_OU?.[leg.selection]?.[leg.line];
+    case 'CORNERS': case 'CARDS': {const over=p[leg.market]?.over?.[leg.line];return Number.isFinite(over)?leg.selection==='over'?over:1-over:undefined;}
     default: return undefined;
   }
 }
 
 function jointProbability(output, legs) {
-  const matrix = output.scoreMatrix;
+  if(!Array.isArray(legs)||!legs.length||legs.some(l=>!l||typeof l!=='object'))return {available:false,reason:'Selecciones inválidas'};
+  const matrix = output?.scoreMatrix;
   const goalPreds = [];
   const others = [];
   const countGroups=new Map(),seen=new Set();
@@ -57,6 +58,7 @@ function jointProbability(output, legs) {
   }
   let pGoals = 1;
   if (goalPreds.length) {
+    if(!Array.isArray(matrix)||!matrix.length||matrix.some(row=>!Array.isArray(row)||row.some(p=>!Number.isFinite(p)||p<0||p>1)))return {available:false,reason:'Matriz inválida'};
     pGoals = 0;
     for (let h = 0; h < matrix.length; h++) for (let a = 0; a < matrix[h].length; a++) {
       if (goalPreds.every((f) => f(h, a))) pGoals += matrix[h][a];

@@ -28,10 +28,10 @@ let override = null;
 function getProvider(name = config.provider) {
   if (override) return override;
   if (current && current.key === name) return current;
-  const factory = registry[name];
+  const factory = Object.hasOwn(registry,name)?registry[name]:null;
   if (!factory) throw new Error(`Proveedor desconocido: ${name}. Disponibles: ${Object.keys(registry).join(', ')}`);
   const primary = factory();
-  const fb = config.fallbackProvider && config.fallbackProvider !== name ? registry[config.fallbackProvider] : null;
+  const fb = config.fallbackProvider && config.fallbackProvider !== name ? (Object.hasOwn(registry,config.fallbackProvider)?registry[config.fallbackProvider]:null) : null;
   current = fb ? new FailoverProvider([primary, fb()]) : primary;
   current.key = name;
   return current;
