@@ -7,19 +7,31 @@
 
 const HF = {
   pages: {},
+  frontendRevision: 'results-r2',
   /** En la versión de archivo único, HF.transport ejecuta la API dentro del navegador. */
   transport: null,
   async api(path, opts = {}) {
     let status, body;
     if (HF.transport) {
-      ({ status, body } = await HF.transport(opts.method || 'GET', path, opts.body ? JSON.parse(opts.body) : null));
+      const response = await HF.transport(opts.method || 'GET', path, opts.body ? JSON.parse(opts.body) : null);
+      if(!response || !Number.isInteger(response.status))throw new Error('Respuesta del motor local inválida: '+path);
+      ({status,body}=response);
     } else {
       const res = await fetch(`/api${path}`, { headers: { 'Content-Type': 'application/json' }, ...opts });
       status = res.status;
-      body = await res.json().catch(() => ({}));
+      body = await res.json().catch(() => null);
     }
-    if ((status < 200 || status >= 300) && status !== 409) throw new Error(body.error || `HTTP ${status}`);
+    if ((status < 200 || status >= 300) && status !== 409) throw new Error(body?.error || `HTTP ${status} · ${path}`);
+    if(body===null||body===undefined||typeof body!=='object')throw new Error('Respuesta JSON vacía o inválida: '+path);
     return body;
+  },
+  /** Normalize the results endpoint only; HF.api normally already returns the body. */
+  resultsSummary(response,date) {
+    const r=response?.body??response;
+    if(!r||typeof r!=='object'||Array.isArray(r))throw new Error('El servidor no devolvió un resumen de resultados. Reinicia y actualiza el HTML.');
+    if(r.error)throw new Error(String(r.error));
+    if(r.date!==date||!Number.isInteger(r.matchesChecked)||!Number.isInteger(r.predictionsSettled))throw new Error('Respuesta de resultados incompatible o incompleta. Actualiza el servidor y el HTML a la misma versión.');
+    return {...r,message:typeof r.message==='string'&&r.message.trim()?r.message:`Jornada ${date}: ${r.matchesChecked} partidos consultados · ${r.predictionsSettled} predicciones liquidadas.`,issues:Array.isArray(r.issues)?r.issues.filter(x=>x&&typeof x==='object'):[]};
   },
   /** Enlace a una página: rutas reales en el servidor, #/ruta en el archivo único. */
   link(page, params = {}) {
@@ -166,7 +178,7 @@ const HF = {
     HF.api('/health').then((h) => {
       HF.health = h;
       if (h.timezone) HF.tz = h.timezone;
-      document.getElementById('hf-health').textContent = `v${h.version} · ${h.provider}${h.fallbackProvider ? ' → ' + h.fallbackProvider : ''} · ${h.counts.matches} partidos · ${h.counts.stats} con estadísticas`;
+      document.getElementById('hf-health').textContent = `v${h.version} · ${HF.frontendRevision} · ${h.provider}${h.fallbackProvider ? ' → ' + h.fallbackProvider : ''} · ${h.counts.matches} partidos · ${h.counts.stats} con estadísticas`;
     }).catch(() => { document.getElementById('hf-health').textContent = 'API no disponible'; });
   },
 };

@@ -18,6 +18,11 @@ jobs:
       - run: npm test
       - run: npm run build:standalone
       - run: node --check frontend/assets/live.js
+      - run: npm install --no-save --package-lock=false playwright
+      - name: Browser smoke test (server and standalone)
+        run: |
+          if command -v google-chrome >/dev/null; then export CHROME_PATH=$(command -v google-chrome); else npx playwright install chromium; fi
+          node --disable-warning=ExperimentalWarning scripts/test-results-browser.js
       - name: Dependency audit (report only)
         run: npm audit --audit-level=high --omit=dev
         continue-on-error: true

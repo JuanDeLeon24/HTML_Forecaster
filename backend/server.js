@@ -20,7 +20,7 @@ function createApp() {
   });
   app.use((req, _res, next) => { if (req.path.startsWith('/api')) log.debug(`${req.method} ${req.originalUrl}`); next(); });
   app.use('/api', api);
-  app.use(express.static(path.join(config.root, 'frontend'), { extensions: ['html'] }));
+  app.use(express.static(path.join(config.root, 'frontend'), { extensions: ['html'], setHeaders(res,file){if(/\.(?:html|js)$/.test(file))res.setHeader('Cache-Control','no-store');} }));
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Ruta no encontrada' }));
   // eslint-disable-next-line no-unused-vars
   app.use((err, _req, res, _next) => {

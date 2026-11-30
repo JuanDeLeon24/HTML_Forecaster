@@ -133,7 +133,7 @@ function renderKpis() {
     ['Partidos', state.matches.length, 'en la base para esta fecha'],
     ['Pronosticados', fc.length, `${ins} con muestra insuficiente`],
     ['Calidad media', avgQ ?? '—', 'sobre 100'],
-    ['Con cuotas', state.rankings?.meta.withOdds ?? 0, 'permiten calcular valor esperado'],
+    ['Con cuotas', state.rankings?.meta?.withOdds ?? 0, 'permiten calcular valor esperado'],
   ];
   const o = state.perf?.overall;
   const pk = state.perf?.roi;
@@ -241,12 +241,13 @@ async function updateResults(file=null){
   $('job').classList.remove('hidden');$('job-bar').style.width='0%';
   $('job-label').textContent='Actualizando resultados de '+HF.dateLabel(date)+'…';
   try{
-    const r=file?await HF.standalone.importResults(file,date):await HF.api('/settle-date',{method:'POST',body:JSON.stringify({date})});
+    const response=file?await HF.standalone.importResults(file,date):await HF.api('/settle-date',{method:'POST',body:JSON.stringify({date})});
+    const r=HF.resultsSummary(response,date);
     $('job-label').textContent=r.message+(r.issues?.length?' '+r.issues.slice(0,3).map(x=>x.match+': '+x.error).join(' | '):'')+(HF.standalone&&r.errors?' · Si la conexión directa falla, importa resultados desde el recolector.':'');
     $('job-bar').style.width='100%';
     HF.refreshHealth();
     await load();
-  }catch(e){$('job-label').textContent='Error: '+e.message+(HF.standalone?' · Puedes importar un JSON de resultados del recolector.':'');}
+  }catch(e){$('job-label').textContent='Error: '+(e?.message||String(e??'Respuesta desconocida'))+(HF.standalone?' · Puedes importar un JSON de resultados del recolector.':'');}
   finally{btn.disabled=false;}
 }
 $('settle-date').onclick=()=>updateResults();
