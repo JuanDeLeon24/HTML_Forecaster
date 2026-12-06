@@ -1217,7 +1217,7 @@ Las 30 value bets OU se conservan para trazabilidad, pero quedan con `accepted=0
 
 **Corrección.**
 
-1. El parser acepta solo los nombres exactos de partido completo: `Match Winner`, `Goals Over/Under`, `Both Teams Score` y `Double Chance`. Cualquier variante por periodo, por equipo o con otro nombre se ignora.
+1. El parser acepta solo los nombres exactos de partido completo: `Match Winner`, `Goals Over/Under`, `Both Teams Score` y `Double Chance`. Cualquier variante por periodo, por equipo o con otro nombre se ignora. La fuente de cada cuota nueva incluye el ID del bookmaker (`api-football:<id>`) para que el no-vig no mezcle casas; las filas antiguas conservan `api-football` genérico porque su casa original no se guardó.
 2. Las selecciones de Doble Oportunidad se normalizan a `1X`, `X2` y `12`.
 3. `impliedNoVig` incorpora una comprobación de coherencia: la probabilidad implícita de `over` debe bajar al subir la línea. Si sube, se descarta todo el OU del partido en vez de recomendar una cuota que no corresponde al mercado.
 4. Pruebas nuevas: `tests/api-football-odds.test.js` (mercados de periodo, OU incompleto y DC) y `tests/odds-coherence.test.js` (monotonía del OU). La suite pasa de 87 a **93/93**.
