@@ -6,7 +6,7 @@
  * usuario en «Top confianza».
  */
 const config = require('../config');
-const { wilson } = require('./accuracyAudit');
+const { wilson, valid: validOutcome } = require('./accuracyAudit');
 const { grade, rankIndex } = require('../engine/confidence');
 
 const fmt = new Intl.DateTimeFormat('en-CA', {
@@ -15,6 +15,7 @@ const fmt = new Intl.DateTimeFormat('en-CA', {
 const dayOf = (unix) => fmt.format(new Date(unix * 1000));
 
 function summarize(rows) {
+  rows = rows.filter(r=>!r.void && validOutcome(r));
   const n = rows.length;
   if (!n) return { n: 0, wins: 0, losses: 0, hitRate: null, interval: null, meanProbability: null, calibrationGap: null, brier: null };
   const wins = rows.reduce((s, r) => s + (r.outcome === 1 ? 1 : 0), 0);
@@ -53,46 +54,54 @@ function scoreOf(r) {
  * @param rows filas de repos.settledPredictions({ onlyPicks: true })
  * @param topN tamaño del «Top confianza» diario que se quiere auditar
  */
-function auditPicks(rows, { topN = 5 } = {}) {
-  const valid = rows.filter((r) => r.is_pick && (r.outcome === 0 || r.outcome === 1)
-    && Number.isFinite(r.probability) && r.probability >= 0 && r.probability <= 1);
-  const withScore = valid.filter((r) => scoreOf(r) !== null);
-
-  const days = new Map();
-  for (const r of valid) {
-    const d = dayOf(r.start_time);
-    if (!days.has(d)) days.set(d, []);
+function auditPicks(rows, { topN = 10 } = {}) {
+  const unique=new Map(), ambiguous=new Set();
+  let invalid=0;
+  for(const r of rows){
+    if(!r.is_pick)continue;
+    if(r.match_id==null || !Number.isFinite(r.start_time) || !Number.isFinite(r.probability) || r.probability<0 || r.probability>1 || (r.created_at!=null && (!Number.isFinite(r.created_at)||r.created_at>=r.start_time))){invalid++;continue;}
+    const k=String(r.match_id);
+    if(unique.has(k))ambiguous.add(k);else unique.set(k,r);
+  }
+  for(const k of ambiguous)unique.delete(k);
+  const candidates=[...unique.values()];
+  const valid=candidates.filter(r=>!r.void&&validOutcome(r));
+  const withScore=valid.filter(r=>scoreOf(r)!==null);
+  const days=new Map();
+  for(const r of candidates){
+    const d=dayOf(r.start_time);
+    if(!days.has(d))days.set(d,[]);
     days.get(d).push(r);
   }
-  const topDaily = [...days.entries()].map(([date, list]) => {
-    const sorted = list.slice().sort((a, b) => {
-      const ia = rankIndex(a.probability, scoreOf(a) ?? 50);
-      const ib = rankIndex(b.probability, scoreOf(b) ?? 50);
-      return ib - ia;
-    });
-    const top = sorted.slice(0, topN);
-    return { date, candidates: list.length, ...summarize(top), all: summarize(list) };
-  }).sort((a, b) => (a.date < b.date ? 1 : -1));
-  const topRows = topDaily.flatMap((d) => {
-    const list = days.get(d.date);
-    return list.slice().sort((a, b) => rankIndex(b.probability, scoreOf(b) ?? 50) - rankIndex(a.probability, scoreOf(a) ?? 50)).slice(0, topN);
-  });
-
-  return {
-    ...summarize(valid),
-    topN,
-    topOverall: summarize(topRows),
-    byConfidence: group(withScore, (r) => grade(scoreOf(r))),
-    byProbability: group(valid, (r) => probabilityBucket(r.probability)),
-    byMarket: group(valid, (r) => r.market),
-    byDay: group(valid, (r) => dayOf(r.start_time)),
-    topDaily,
-    notes: [
-      'Un pick por partido: la última versión del pronóstico creada antes del inicio.',
-      'El IC95 es de Wilson; no corrige la dependencia entre partidos ni el sesgo de selección.',
-      'La brecha de calibración es acierto observado − probabilidad media. Negativa = sobreconfianza.',
-    ],
+  const topRows=[], ranked=[];
+  const status=list=>{
+    const m=summarize(list), voidCount=list.filter(r=>!!r.void).length;
+    return {...m,selected:list.length,void:voidCount,pending:list.length-m.n-voidCount,
+      coverage:list.length?m.n/list.length:null,
+      logLoss:m.n?-list.filter(r=>!r.void&&validOutcome(r)).reduce((a,r)=>{const p=Math.max(1e-12,Math.min(1-1e-12,r.probability));return a+r.outcome*Math.log(p)+(1-r.outcome)*Math.log(1-p)},0)/m.n:null};
   };
+  const topDaily=[...days.entries()].map(([date,list])=>{
+    const top=list.filter(r=>Number.isFinite(scoreOf(r))).sort((a,b)=>rankIndex(b.probability,scoreOf(b))-rankIndex(a.probability,scoreOf(a))||a.start_time-b.start_time||String(a.match_id).localeCompare(String(b.match_id))).slice(0,topN);
+    topRows.push(...top);
+    ranked.push(...top.map((r,i)=>({...r,position:i+1})));
+    return {date,candidates:list.length,...status(top),all:status(list)};
+  }).sort((a,b)=>b.date.localeCompare(a.date));
+  const groups=(rs,key)=>{
+    const m=new Map();for(const r of rs){const k=String(key(r));if(!m.has(k))m.set(k,[]);m.get(k).push(r);}
+    return [...m].map(([name,list])=>({name,...status(list)})).sort((a,b)=>b.selected-a.selected||a.name.localeCompare(b.name));
+  };
+  return {...status(candidates),topN,topOverall:status(topRows),invalidRows:invalid,ambiguousMatches:ambiguous.size,
+    missingConfidence:candidates.filter(r=>scoreOf(r)===null).length,
+    byConfidence:group(withScore,r=>grade(scoreOf(r))),
+    byProbability:group(valid,r=>probabilityBucket(r.probability)),
+    byMarket:group(valid,r=>r.market),byDay:group(valid,r=>dayOf(r.start_time)),
+    topByLine:groups(topRows,r=>[r.market,r.selection,r.line??0].join(' / ')),
+    topByProbability:groups(topRows,r=>probabilityBucket(r.probability)),
+    topByPosition:groups(ranked,r=>r.position).sort((a,b)=>Number(a.name)-Number(b.name)),
+    topByVersion:groups(topRows,r=>r.model_version??'desconocida'),topDaily,
+    notes:['Reconstrucción retrospectiva SIN filtro de fiabilidad: último pick anterior al inicio de cada partido; no es captura de pantalla.',
+      'Se ordena antes de liquidar; pendientes y anulados conservan su posición. Sin confianza no se inventa un índice.',
+      'IC95 Wilson orientativo. Brecha = acierto observado − probabilidad media. Negativa = sobreconfianza.']};
 }
 
 module.exports = { auditPicks, summarize, probabilityBucket, dayOf };

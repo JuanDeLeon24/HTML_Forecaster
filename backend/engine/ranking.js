@@ -52,7 +52,7 @@ function reliabilityFor(f, leg, p, score) {
     flags.push({ code: 'sin_xg', level: 'low', text: 'Sin xG y muestra corta' });
   }
   // El tramo >90% fue el peor calibrado de la muestra (2/4). No se presenta como fiable.
-  if (p >= 0.90) flags.push({ code: 'probabilidad_extrema', level: 'high', text: 'Probabilidad ≥90%: tramo históricamente sobreconfiado' });
+  if (p >= 0.90) flags.push({ code: 'probabilidad_extrema', level: 'high', text: 'Probabilidad ≥90%: alerta exploratoria, muestra histórica limitada' });
   // Líneas de córners/tarjetas: si la línea está pegada al promedio reciente, el mercado
   // es mucho más sensible a la muestra y al árbitro que a la probabilidad del modelo.
   if (leg.market === 'CORNERS' || leg.market === 'CARDS') {
@@ -84,7 +84,7 @@ function entry(f, leg, extra = {}) {
   const score = legScore(f, leg);
   const reliability = reliabilityFor(f, leg, p, score);
   return {
-    matchId: o.match.id, match: `${o.match.home} vs ${o.match.away}`, tournament: o.match.tournament, startTime: o.match.startTime,
+    matchId: o.match.id, forecastId:f.id??null, modelVersion:f.modelVersion??null, issuedAt:f.createdAt??null, match: `${o.match.home} vs ${o.match.away}`, tournament: o.match.tournament, startTime: o.match.startTime,
     market: leg.market, selection: leg.selection, line: leg.line ?? 0, label: label(leg, { home: o.match.home, away: o.match.away }),
     probability: round(p), confidence: round(rankIndex(p, score)), confidenceScore: score, confidenceGrade: grade(score), quality: f.quality.grade, qualityScore: f.quality.score,
     reliability, reliable: reliability.reliable, riskFlags: reliability.flags.map((x) => x.text),

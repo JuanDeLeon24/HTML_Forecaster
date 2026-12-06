@@ -80,15 +80,21 @@ function renderAccuracy(){
     el.innerHTML+='<h3 class="font-bold">Top confianza · picks principales</h3>'+
       '<div class="grid grid-cols-2 md:grid-cols-4 gap-3">'+[
         ['Pick principal',pct(pa.hitRate),pa.wins+' / '+pa.n],
-        ['Top 5 diario',pct(top.hitRate),(top.wins??0)+' / '+(top.n??0)],
+        ['Top 10 reconstruido',pct(top.hitRate),(top.wins??0)+' / '+(top.n??0)],
         ['Brecha calibración',pa.calibrationGap===null?'—':pct(pa.calibrationGap),'acierto − probabilidad media'],
         ['Brier pick',HF.n(pa.brier,3),ci(pa.interval)],
       ].map(([l,v,s])=>'<div class="panel kpi"><div class="l">'+HF.esc(l)+'</div><div class="v num">'+HF.esc(v)+'</div><div class="text-xs muted">'+HF.esc(s)+'</div></div>').join('')+'</div>'+
-      '<p class="text-xs muted">El Top 5 diario se reconstruye ordenando los picks de cada fecha por probabilidad × confianza. No es una garantía de resultados futuros; la muestra por día es pequeña.</p>'+
-      '<h4 class="font-bold">Por día</h4>'+table(['Fecha','Picks','Top 5 aciertos','Top 5 %','IC95 Top 5','Todos los picks'],(pa.topDaily||[]).slice(0,14).map(x=>[x.date,x.candidates,(x.wins??0)+' / '+x.n,pct(x.hitRate),ci(x.interval),pct(x.all?.hitRate)]))+
+      '<p class="text-xs muted">Reconstrucción sin filtro histórico: último pick anterior al inicio de cada partido; orden por índice original antes de liquidar. No equivale a una captura de la vista filtrada. Pendientes y anulados mantienen su posición.</p>'+
+      '<h4 class="font-bold">Por día</h4>'+table(['Fecha','Candidatos','Seleccionados','Pendientes','Anulados','Aciertos / liquidados','Top 10 %','IC95','Todos los picks'],(pa.topDaily||[]).map(x=>[x.date,x.candidates,x.selected,x.pending,x.void,(x.wins??0)+' / '+x.n,pct(x.hitRate),ci(x.interval),pct(x.all?.hitRate)]))+
       '<h4 class="font-bold">Por confianza</h4>'+table(['Grado','N','Aciertos','%','IC95','P media','Brecha'],(pa.byConfidence||[]).map(x=>[x.name,x.n,x.wins,pct(x.hitRate),ci(x.interval),pct(x.meanProbability),pct(x.calibrationGap)]))+
       '<h4 class="font-bold">Por probabilidad</h4>'+table(['Tramo','N','Aciertos','%','IC95','P media','Brecha'],(pa.byProbability||[]).map(x=>[x.name,x.n,x.wins,pct(x.hitRate),ci(x.interval),pct(x.meanProbability),pct(x.calibrationGap)]));
+    for(const [k,title] of [['topByLine','Top por selección y línea'],['topByPosition','Top por posición'],['topByProbability','Top por probabilidad'],['topByVersion','Top por versión']]){
+      el.innerHTML+='<h4 class="font-bold">'+title+'</h4>'+table(['Grupo','Seleccionados','N','Pend.','Anul.','Aciertos','IC95','P media','Brecha'],(pa[k]||[]).map(x=>[x.name,x.selected,x.n,x.pending,x.void,pct(x.hitRate),ci(x.interval),pct(x.meanProbability),pct(x.calibrationGap)]));
+    }
   }
+  const snaps=report.snapshotAudit||[];
+  el.innerHTML+='<h3 class="font-bold">Capturas reales de Top Confianza</h3><p class="text-xs muted">Primera captura por fecha y modo; solo filas emitidas antes de iniciar. Se contrastan con liquidaciones del mismo partido/mercado/línea; sin dato comprobable quedan pendientes. El filtro de fechas aplica, no el de mercados.</p>'+table(['Modo','Jornadas','Seleccionados','Liquidados','Aciertos','Pendientes','Acierto','P media','IC95'],snaps.map(x=>[x.mode,x.days,x.selected,x.n,x.wins,x.pending,pct(x.hitRate),pct(x.meanProbability),ci(x.interval)]));
+  el.innerHTML+='<h3 class="font-bold">Calibración por mercado, selección y línea (todas las filas válidas)</h3><p class="text-xs muted">Diagnóstico descriptivo por partido; no implica rentabilidad ni activa una corrección. Los mercados complementarios no son observaciones independientes.</p>'+table(['Mercado','N','Frecuencia','P media','Brecha','Brier','ECE','Estado'],(report.lineAudit||[]).map(x=>[x.key,x.n,pct(x.observedRate),pct(x.meanPredicted),pct(x.gap),HF.n(x.brier,3),pct(x.ece),x.candidate?.passed?'Candidato retrospectivo; no desplegado':x.candidate?.reason||'Sin evidencia temporal']));
 }
 function render() {
   const o = report.overall;
