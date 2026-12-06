@@ -1068,7 +1068,7 @@ El porcentaje de acierto que se mostraba en algunas pantallas no era el del pick
 
 Cambios aplicados:
 
-- **`backend/validation/pickAudit.js`**: auditoría de picks principales con IC95 de Wilson, calibración (acierto − probabilidad media), Brier, desglose por día, confianza, probabilidad y mercado, y reconstrucción del Top 5 diario.
+- **`backend/validation/pickAudit.js`**: auditoría de picks principales con IC95 de Wilson, calibración (acierto − probabilidad media), Brier, desglose por día, confianza, probabilidad y mercado, y reconstrucción del Top 10 diario por posición, línea y versión.
 - **`/api/performance`**: nuevo bloque `pickAudit`; se mantiene `predictionAudit` por compatibilidad.
 - **`/api/history`**: `hitRate` ahora es el resultado del pick (1/0); la métrica antigua queda como `selectionHitRate` y la UI la etiqueta como secundaria.
 - **`/api/predictions`**: se añaden `pickWins`, `pickSettled`, `pickLosses`, `pickPrecision` y `stats.pick`. `stats.precision` sigue siendo la precisión de todas las filas para no romper consumidores.
@@ -1080,13 +1080,15 @@ Cambios aplicados:
 
 ### 26.2 Resultado real de los picks principales
 
-Base auditada: 9.917 partidos. Al cierre del 6 de diciembre, tras recalcular los partidos aún no iniciados, hay 3.002 pronósticos, 2.891 predicciones vigentes (2.495 liquidadas y 396 abiertas), 4.566 filas reemplazadas y 0 anuladas. La auditoría de acierto usa las 2.495 liquidadas; las 4.566 reemplazadas son versiones anteriores, no apuestas anuladas. La liquidación interna coincide con los marcadores reales en las 2.495 filas: 0 discrepancias y 0 filas sin marcador.
+Base auditada: 9.917 partidos. Al corte del 6 de diciembre (15:50 UTC), tras recalcular los partidos aún no iniciados, hay 3.187 versiones de pronóstico, 2.891 predicciones vigentes (2.495 liquidadas y 396 abiertas), 4.870 filas reemplazadas y 0 anuladas. La auditoría de acierto usa las 2.495 liquidadas; las 4.870 reemplazadas son versiones anteriores, no apuestas anuladas. La liquidación interna coincide con los marcadores reales en las 2.495 filas: 0 discrepancias y 0 filas sin marcador.
 
 | Métrica | Resultado | IC95 |
 |---|---:|---:|
 | Picks principales | **84 / 103 = 81,6%** | 73,0% – 87,9% |
 | Top 5 confianza reconstruido | **37 / 43 = 86,0%** | 72,7% – 93,4% |
-| Top 10 confianza reconstruido | **57 / 69 = 82,6%** | — |
+| Top 10 confianza reconstruido | **57 / 69 = 82,6%** | 72,0% – 89,8% |
+
+Al desglosar el Top 10 por posición diaria, el **puesto #1 acierta 6/9 (66,7%)** con probabilidad media 88,4% y brecha −21,8 pp: es el tramo más sobreconfiado. Los puestos 2–5 suman **31/34 (91,2%)** y el Top 5 agregado 37/43 (86,0%). La muestra es pequeña y no justifica cambiar el ranking, pero sí advierte de que apostar solo el #1 no equivale a apostar el Top 5.
 
 Por día (picks principales): 27 nov 6/6, 28 nov 15/18, 29 nov 15/20, 30 nov 1/3, 1 dic 5/5, 2 dic 19/20, 3 dic 4/6, 4 dic 5/9, 5 dic 14/16.
 
@@ -1113,7 +1115,7 @@ Por grado de confianza: A 13/15 (86,7%), B 24/29 (82,8%), C 45/56 (80,4%), D 2/3
 
 1. **El problema no es el acierto global: es la cola >90%.** El modelo acierta 81,6% de sus picks, pero cuando declara 90–95% solo acierta 2/4. La probabilidad extrema se apoya en resultados recientes muy extremos (1-8, 2-5) y en λ alto, sin xG que module la estimación.
 2. **El Top confianza histórico funciona, pero con muestra pequeña.** 37/43 (86,0%) es mejor que el global, aunque el IC95 es amplio (72,7%–93,4%). No se debe presentar como certeza.
-3. **Los 4.566 `void` no son apuestas anuladas.** Son filas pendientes de versiones anteriores del pronóstico, reemplazadas antes del inicio. Contarlas como anuladas distorsiona la lectura. La versión vigente tiene 0 anuladas. El contador subió de 4.239 a 4.566 al recalcular el 6 de diciembre con el modelo de conteos corregido.
+3. **Los 4.870 `void` no son apuestas anuladas.** Son filas pendientes de versiones anteriores del pronóstico, reemplazadas antes del inicio. Contarlas como anuladas distorsiona la lectura. La versión vigente tiene 0 anuladas. El contador subió de 4.239 a 4.870 tras los recálculos del 6 de diciembre.
 4. **Las value bets prácticamente no se están recomendando.** 45 liquidadas: 1 aceptada y perdida (−4,12 u), 44 descartadas con 21 aciertos (47,7%) y cuota media 3,724. El filtro de valor es demasiado restrictivo o el mercado no ofrece edge; no debe usarse como fuente principal.
 5. **No existen informes formales guardados de días pasados.** La auditoría se reconstruyó desde `logs/predictions.log`, `logs/system.log`, la base de datos y `/api/history`; la verificación web se hizo para los partidos citados, no para todos.
 6. **La sobreconfianza de córners/tarjetas tenía una causa concreta.** El modelo usaba promedios de casa/fuera con 1–3 partidos, lo que inflaba la seguridad: el U4.5 de tarjetas de Atlético–Betis cayó de 85,3% a 69,4% al usar la muestra global (2,56 → 3,66 tarjetas esperadas), y el U10.5 de córners de Tottenham–Arsenal de 86,2% a 81,6% (7,5 → 8,0 córners). No era solo un problema de presentación.
@@ -1135,7 +1137,7 @@ Por grado de confianza: A 13/15 (86,7%), B 24/29 (82,8%), C 45/56 (80,4%), D 2/3
 - La definición de córners y tarjetas del proveedor puede no coincidir con la de las referencias externas; las comparaciones son orientativas.
 - Las referencias de Taktik, Accurena y Matchday Briefing son estimaciones, no probabilidades certificadas ni resultados.
 - La tabla de `/history` muestra como máximo las 500 filas más recientes por consulta; para el acumulado completo hay que usar `/performance` (pickAudit) o la exportación CSV, que no tienen ese límite.
-- El Top 5 diario se reconstruye a posteriori con los picks ya liquidados. En las fechas auditadas no había pendientes (0 del 27 nov al 5 dic), así que el orden coincide con el de los picks emitidos; en fechas con partidos pendientes el orden podría cambiar. Para una auditoría estrictamente prospectiva habría que congelar el ranking antes de cada kickoff.
+- El Top 10 diario se reconstruye a posteriori con el último pick anterior al inicio de cada partido; los pendientes y anulados conservan su posición y no se sustituyen por picks peores. La reconstrucción histórica es **sin filtro de fiabilidad**. La vista filtrada real solo puede auditarse con las capturas guardadas desde el 6 de diciembre; antes no hay capturas y no se pueden inventar.
 - La API-Football tenía la cuota diaria agotada y Wplay devolvía HTTP 404; la auditoría usó la base ya guardada y Football-Data como respaldo.
 
 ### 26.7 Contraste con la auditoría externa del 6 de diciembre
@@ -1173,7 +1175,7 @@ Antes del recálculo con la muestra por sede corregida, el Top fiable quedaba en
 | Atlético–Betis | U4.5 tarjetas 85,3%; E 2,56 con 2/3 partidos por sede | O1.5 78,7%; E tarjetas 3,66 con 5/6 partidos globales | La probabilidad de tarjetas se acerca a Pinnacle (60,6%) |
 | Schalke–Dortmund | O1.5 96,5% | O1.5 96,5% | Sigue excluido por λ 5,10, sin xG y >90% |
 
-El Top fiable pasó de 6 a 8 picks y los excluidos de 10 a 8. Los 13 pronósticos nuevos elevaron el contador a 3.002 pronósticos, 2.891 filas vigentes y 4.566 reemplazadas; las anuladas siguen en 0.
+El Top fiable pasó de 6 a 8 picks y los excluidos de 10 a 8. Los recálculos elevaron el contador a 3.187 versiones de pronóstico, 2.891 filas vigentes y 4.870 reemplazadas; las anuladas siguen en 0.
 
 ### 26.9 Combinaciones correlacionadas
 
@@ -1185,10 +1187,10 @@ Prueba real contra producción (`POST /api/combination`) con Getafe–Valencia y
 
 La UI ya no llama «cuota justa» a ese número: muestra «cuota de equilibrio (1 / probabilidad)», advierte que una selección contiene a la otra y que la casa puede rechazar el boleto o liquidarlo como una sola apuesta, y recuerda que la compatibilidad externa no está verificada. Las combinaciones entre mercados correlacionados siguen bloqueadas en el constructor con advertencia.
 
-### 26.10 Estado operativo al cierre del 6 de diciembre
+### 26.10 Estado operativo al corte del 6 de diciembre
 
 - **Jornadas pasadas liquidadas**: del 27 de noviembre al 5 de diciembre, 0 predicciones pendientes. Las 396 abiertas son del 6 de diciembre, día aún en juego.
-- **Exportación CSV**: 2.891 filas y 13 columnas (`fecha`, `partido`, `torneo`, `mercado`, `seleccion`, `linea`, `probabilidad`, `prob_cruda`, `confianza`, `cuota`, `pick`, `estado`, `resultado`). Contiene 1.252 ACERTADA, 1.243 FALLADA y 396 PENDIENTE. Entre los picks principales: 84 ACERTADA, 19 FALLADA y 16 PENDIENTE.
+- **Exportación CSV**: 2.891 filas y 18 columnas (`fecha`, `partido`, `torneo`, `mercado`, `seleccion`, `linea`, `probabilidad`, `prob_cruda`, `confianza`, `cuota`, `pick`, `estado`, `resultado`, `match_id`, `forecast_id`, `version_modelo`, `emitido_utc`, `liquidado_utc`). Contiene 1.252 ACERTADA, 1.243 FALLADA y 396 PENDIENTE. Entre los picks principales: 84 ACERTADA, 19 FALLADA y 16 PENDIENTE. La exportación de value bets tiene 45 filas y 20 columnas, con los mismos identificadores y versión.
 - **Producción**: `/api/health` responde `ok: true`, con 9.917 partidos, 3.187 versiones de pronóstico, 2.495 predicciones liquidadas, 4.870 filas reemplazadas y 0 anuladas.
 - **Top confianza del 6 dic**: 8 picks fiables y 8 excluidos. El primer pick fiable es Getafe–Valencia U3.5 (86,8%); el primero excluido sigue siendo Schalke–Dortmund O1.5 (96,5%).
 
@@ -1224,9 +1226,9 @@ Las 30 value bets OU se conservan para trazabilidad, pero quedan con `accepted=0
 
 **Lectura correcta.** Este hallazgo refuerza una conclusión anterior: las value bets no son una fuente principal de decisión. Con 45 filas de 3 partidos no había muestra suficiente para evaluar el módulo; además, una parte de esas filas comparaba probabilidades de partido completo con cuotas de primera parte. Hasta acumular cuotas de partido completo verificadas, el Top confianza debe seguir basándose en el pick principal y no en el edge contra el mercado.
 
-### 27.1 Verificación final (6 dic)
+### 27.1 Verificación al corte (6 dic)
 
-- **Suite**: 93/93 pruebas.
+- **Suite en ese momento**: 93/93 pruebas; tras integrar la auditoría Top Confidence, 96/96 (ver sección 28).
 - **Partidos jugados**: 0 partidos finalizados con predicciones vigentes sin liquidar. Las 396 pendientes son 92 filas de 4 partidos en juego y 304 de 12 partidos aún no iniciados, todas del 6 dic; no hay pendientes de días anteriores.
 - **Export de predicciones**: 2.891 filas (1.252 ACERTADA, 1.243 FALLADA, 396 PENDIENTE), 119 picks (84/19/16) y 0 picks con cuota. Se elimina la única cuota falsa que quedaba.
 - **Export de value bets**: 45 filas, 1 aceptada (BTTS no, perdida, −4,12 u), 44 descartadas y 30 marcadas como dato invalidado.
@@ -1234,3 +1236,31 @@ Las 30 value bets OU se conservan para trazabilidad, pero quedan con `accepted=0
 - **Top confianza**: 16 candidatos, 8 fiables y 8 excluidos; 0 value bets aceptadas en las recomendaciones del 6 dic.
 - **Producción**: `/api/health` en `ok: true`, 0 anuladas, planificador activo (`SCHEDULER_ENABLED=1`, liquidación cada 3 h).
 - **Sincronización**: `backend`, `frontend`, `scripts`, `tests` y `standalone` idénticos entre repo y producción; `dist/HTML_Forecaster.html` regenerado por CI y con el mismo SHA-256 en ambos.
+
+### 28. Integración de la auditoría Top Confidence y capturas reales
+
+La rama de auditoría del otro agente se integró en `unificacion-v0.6` y se desplegó tras revisar el diff y ejecutar la suite completa: **96/96 pruebas**.
+
+**Qué añade.**
+
+1. `pickAudit` reconstruye el Top 10 diario con el **último pronóstico creado antes del inicio** de cada partido, sin fuga de datos. Conserva pendientes y anulados en su posición; no los sustituye por picks peores. Ya no ordena solo con los picks ya liquidados.
+2. Desgloses nuevos por **posición diaria, selección/línea, probabilidad y versión del modelo**. El IC95 sigue siendo orientativo y no corrige la dependencia entre partidos.
+3. `lineAudit` agrupa por mercado/selección/línea y calcula Brier, ECE y brecha. No activa ninguna calibración: con 103 picks por línea, el mínimo de 300 no se alcanza y el candidato queda en `none`.
+4. `snapshotAudit` audita **capturas reales** de la vista mostrada, no reconstrucciones. La tabla `ranking_snapshots` guarda la primera captura por fecha y modo; la evaluación excluye filas ya iniciadas y exige coincidencia exacta de partido, mercado, selección y línea.
+5. La exportación incorpora `match_id`, `forecast_id`, `version_modelo`, `emitido_utc` y `liquidado_utc` (18 columnas en predicciones, 20 en value bets). También se registra `under 0.5` en pronósticos nuevos; es una fila más, no un pick.
+
+**Resultados verificados contra producción.**
+
+| Métrica | Resultado | Lectura |
+|---|---:|---|
+| Picks principales | 84 / 103 = 81,6% | IC95 73,0–87,9 |
+| Top 5 agregado (posiciones 1–5) | 37 / 43 = 86,0% | mejor que el global |
+| Top 10 reconstruido | 57 / 69 = 82,6% | `pickAudit.topOverall` actual |
+| Puesto #1 diario | 6 / 9 = 66,7% | P media 88,4%; brecha −21,8 pp |
+| Puestos 2–5 | 31 / 34 = 91,2% | muestra pequeña |
+
+El hallazgo operativo es que **el puesto #1 es el más sobreconfiado**, no el más fiable. No se cambia el ranking con 9 observaciones, pero el usuario no debería apostar solo el primer pick. El Top 5 agregado sigue siendo la referencia más estable; el Top 10 diluye el resultado.
+
+**Capturas del 6 dic.** Se registraron dos capturas reales: filtrada (8 filas, 7 futuras al capturar) y sin filtro (10 filas, 8 futuras). `snapshotAudit` las muestra como pendientes (n=0) porque los partidos aún no habían terminado; se actualizará con la liquidación. La captura filtrada es la primera evidencia prospectiva de la vista que realmente ve el usuario; la serie histórica de 57/69 es una reconstrucción **sin filtro** y no demuestra que el filtro mejore el acierto.
+
+**Producción.** La tabla `ranking_snapshots` se creó al reiniciar; `/api/performance` devuelve `pickAudit`, `lineAudit` y `snapshotAudit`; `/api/rankings` expone `forecastId`, `modelVersion` e `issuedAt`; los endpoints `POST /rankings/snapshot` y `GET /rankings/snapshots` responden y deduplican por contenido. El planificador sigue liquidando cada 3 h.
