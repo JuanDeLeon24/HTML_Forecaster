@@ -17,6 +17,7 @@ const { isIsoDate, today, nowSec, localDate, shiftDate } = require('../lib/dates
 const { buildRankings, opportunitiesFor } = require('../engine/ranking');
 const { jointProbability } = require('../engine/combinations');
 const { fullReport, monitoring } = require('../validation/metrics');
+const { auditTopConfidence } = require('../validation/topConfidenceAudit');
 const { runBacktests } = require('../backtesting');
 const { collect1X2, blendLoss } = require('../learning/weights');
 const { detectDrift } = require('../learning/walkForward');
@@ -130,6 +131,7 @@ const routes = [
     const drift = detectDrift(groups.map((g) => blendLoss(g, params.ensemble)).filter((x) => x !== null));
     return {
       ...fullReport(rows), params, learnedHistory: repos.allParams(), monitoring: monitoring(rows, config.timezone),
+      topConfidenceAudit: auditTopConfidence(repos.topConfidenceRows({from:fromOf(query.from),to:toOf(query.to)}),{timezone:config.timezone}),
       trainingHistory: repos.trainingHistory ? repos.trainingHistory(30) : [], calibrationResults: repos.latestCalibration ? repos.latestCalibration() : [], drift,
     };
   }],

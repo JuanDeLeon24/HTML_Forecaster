@@ -25,6 +25,7 @@ root.innerHTML = `
   <section class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3" id="kpis"></section>
   <div id="drift"></div>
   <section class="panel"><div class="panel-h"><h2>Auditoría de aciertos (pick principal)</h2></div><div class="panel-b space-y-3" id="accuracy-audit"></div></section>
+  <section class="panel"><div class="panel-h"><h2>Top Confianza — reconstrucción histórica</h2></div><div class="panel-b space-y-3" id="top-confidence-audit"></div></section>
   <div class="grid lg:grid-cols-2 gap-5">
     <section class="panel"><div class="panel-h"><h2>Calibración</h2><span class="text-xs muted">ideal: puntos sobre la diagonal</span></div><div class="panel-b"><div style="height:300px"><canvas id="calib"></canvas></div></div></section>
     <section class="panel"><div class="panel-h"><h2>Por mercado</h2></div><div class="scroll-x" id="bymarket"></div></section>
@@ -59,7 +60,22 @@ async function load() {
     render();
     renderExtra();
     renderAccuracy();
+    renderTopConfidence();
   } catch (e) { $('msg').textContent = `Error: ${e.message}`; }
+}
+
+
+function renderTopConfidence(){
+ const a=report?.topConfidenceAudit, el=$('top-confidence-audit');
+ if(!a){el.textContent='Sin auditoría disponible';return;}
+ const pct=x=>x==null?'—':HF.pct(x,1);
+ const cells=x=>`<td>${x.selected}</td><td>${x.n}</td><td>${x.pending}</td><td>${x.void}</td><td>${pct(x.hitRate)}</td><td>${pct(x.meanProbability)}</td><td>${x.gap==null?'—':(x.gap*100).toFixed(1)+' pp'}</td>`;
+ const table=(title,rows,key)=>`<h3 class="font-semibold">${title}</h3><div class="scroll-x"><table class="t"><thead><tr><th>Grupo</th><th>Top</th><th>Liquidados</th><th>Pend.</th><th>Anulados</th><th>Acierto</th><th>Prob. media</th><th>Brecha</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${HF.esc(x[key])}</td>${cells(x)}</tr>`).join('')}</tbody></table></div>`;
+ el.innerHTML=`<p class="text-sm muted">Último pick antes de cada inicio, ordenado por índice original dentro de la fecha. No reproduce una captura común del ranking ni los boletos realizados. El filtro de fechas aplica; los mercados se evalúan juntos para conservar el Top 10.</p>
+ <p><b>Acierto:</b> ${pct(a.hitRate)} · ${a.wins} aciertos / ${a.losses} fallos · ${a.n}/${a.selected} liquidados · ${a.pending} pendientes · ${a.void} anulados.</p>
+ <p><b>Probabilidad media:</b> ${pct(a.meanProbability)} · <b>IC95 orientativo:</b> ${a.interval?pct(a.interval.low)+' – '+pct(a.interval.high):'—'} · <b>Brier:</b> ${a.brier==null?'—':HF.n(a.brier,3)} · <b>Log Loss:</b> ${a.logLoss==null?'—':HF.n(a.logLoss,3)}.</p>
+ <p class="text-xs muted">Filas inválidas: ${a.invalidRows}; partidos ambiguos: ${a.ambiguousMatches}. La brecha positiva indica sobreconfianza observada entre los liquidados. No cambia los porcentajes del modelo automáticamente.</p>
+ ${table('Por jornada',a.daily,'day')}${table('Por mercado / selección / línea',a.bySelection,'key')}${table('Por tramo de probabilidad',a.byProbability,'key')}${table('Por versión',a.byVersion,'key')}`;
 }
 
 const ci = (c, d) => (c ? `IC95 ${HF.n(c.low, d)}–${HF.n(c.high, d)}` : '');

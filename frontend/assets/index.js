@@ -143,7 +143,8 @@ function renderKpis() {
   kp.push(
     ['Brier histórico', o?.n ? HF.n(o.brier, 3) : '—', o?.n ? `${o.n} predicciones liquidadas` : 'aún sin resultados'],
     ['Calibración (ECE)', o?.n ? HF.pct(o.ece, 1) : '—', 'error medio entre prob. y frecuencia'],
-    ['Acierto picks', state.perf?.picks?.n ? HF.pct(state.perf.picks.accuracy, 1) : '—', state.perf?.picks?.n ? `${state.perf.picks.n} picks` : ''],
+    ['Acierto picks', state.perf?.predictionAudit?.n ? HF.pct(state.perf.predictionAudit.hitRate, 1) : '—', state.perf?.predictionAudit?.n ? `${state.perf.predictionAudit.n} picks liquidados` : 'sin muestra'],
+    ['Top Confianza (reconstruido)', state.perf?.topConfidenceAudit?.n ? HF.pct(state.perf.topConfidenceAudit.hitRate,1) : '—', state.perf?.topConfidenceAudit?.n ? `${state.perf.topConfidenceAudit.n}/${state.perf.topConfidenceAudit.selected} liquidados · no es captura histórica` : 'sin muestra liquidada'],
     ['Yield picks', pk?.bets ? HF.pct(pk.yield, 1) : '—', pk?.bets ? `${pk.bets} con cuota` : 'sin cuotas liquidadas'],
   );
   $('kpis').innerHTML = kp.map(([l, v, s]) => `<div class="panel kpi"><div class="l">${l}</div><div class="v num">${v}</div><div class="text-xs muted">${s}</div></div>`).join('');
