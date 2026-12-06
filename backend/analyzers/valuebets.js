@@ -37,6 +37,17 @@ function impliedNoVig(oddsRows){
       });
     }
   }
+  // Un conjunto OU válido debe tener probabilidad de "over" decreciente al
+  // subir la línea. Una mezcla de totales de partido completo con primera o
+  // segunda parte (o con líneas de otro mercado) rompe esa monotonía. Si se
+  // detecta, se descarta todo el OU del partido: es preferible no recomendar
+  // nada a recomendar con una cuota que no corresponde al mercado.
+  const overs=[...out.entries()]
+    .filter(([k,v])=>k.startsWith('OU|')&&k.split('|')[1]==='over'&&Number.isFinite(v.impliedNoVig))
+    .map(([k,v])=>({line:Number(k.split('|')[2]),p:v.impliedNoVig}))
+    .sort((a,b)=>a.line-b.line);
+  const nonMonotonic=overs.some((o,i)=>i>0&&o.p>overs[i-1].p+1e-9);
+  if(nonMonotonic)for(const k of [...out.keys()])if(k.startsWith('OU|'))out.delete(k);
   return out;
 }
 function valueOf(probability,odds){

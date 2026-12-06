@@ -1191,3 +1191,35 @@ La UI ya no llama «cuota justa» a ese número: muestra «cuota de equilibrio (
 - **Exportación CSV**: 2.891 filas y 13 columnas (`fecha`, `partido`, `torneo`, `mercado`, `seleccion`, `linea`, `probabilidad`, `prob_cruda`, `confianza`, `cuota`, `pick`, `estado`, `resultado`). Contiene 1.252 ACERTADA, 1.243 FALLADA y 396 PENDIENTE. Entre los picks principales: 84 ACERTADA, 19 FALLADA y 16 PENDIENTE.
 - **Producción**: `/api/health` responde `ok: true`, con 9.917 partidos, 3.002 pronósticos, 2.495 liquidadas, 4.566 reemplazadas y 0 anuladas.
 - **Top confianza del 6 dic**: 8 picks fiables y 8 excluidos. El primer pick fiable es Getafe–Valencia U3.5 (86,8%); el primero excluido sigue siendo Schalke–Dortmund O1.5 (96,5%).
+
+### 27. Bug de cuotas API-Football: mercados de periodo mezclados
+
+La auditoría del CSV de value bets destapó un problema que no era de calibración del modelo, sino de origen del dato.
+
+**Síntoma.** Las 45 value bets liquidadas no eran 45 apuestas independientes: provenían de solo 3 partidos (Lecce–Atalanta, Cagliari–Milan y Espanyol–Getafe). Las cuotas de totales eran incompatibles entre sí: over 2.5 a 4.5 cuando el over 2.25 estaba a 1.42, over 3.5 a 10 cuando el over 3.25 estaba a 2.18, y over 1.25 a 1.08 por debajo del over 1 a 1.56. El único pick con cuota del CSV, Cagliari–Milan over 1.5 a 2.62, era en realidad una cuota de primera parte.
+
+**Causa.** El parser de API-Football usaba `name.includes('goals over/under')`, `includes('both teams score')` e `includes('double chance')`. La API devuelve también `Goals Over/Under First Half`, `Goals Over/Under - Second Half`, `Goals Over/Under Home/Away`, `Both Teams Score - First Half` y `Double Chance - First Half/Second Half`. Al no distinguir el periodo, mezclaba mercados de partido completo con mercados de primera/segunda parte y los guardaba como si fueran el mismo mercado. Además, las selecciones de Doble Oportunidad llegaban como `HOME/DRAW` y no se normalizaban a `1X`, por lo que se descartaban.
+
+**Alcance medido en producción.**
+
+| Dato | Antes | Después |
+|---|---:|---:|
+| Filas de cuotas totales | 840 | 80 |
+| Filas OU (todas mezcladas) | 712 | 0 |
+| Filas DC con selección inválida | 48 | 0 |
+| Predicciones OU con cuota | 333 | 0 |
+| Value bets OU | 30 | 30 (marcadas como inválidas) |
+| Picks con cuota | 1 (falsa) | 0 |
+
+Las 30 value bets OU se conservan para trazabilidad, pero quedan con `accepted=0`, `stake=0` y el motivo `dato invalidado: cuota OU de periodo (1ª/2ª parte)`. La única value bet aceptada era un BTTS (mercado de partido completo), no un total; se mantiene. El resto de cuotas 1X2 y BTTS también se mantiene: no estaban afectadas por el periodo.
+
+**Corrección.**
+
+1. El parser acepta solo los nombres exactos de partido completo: `Match Winner`, `Goals Over/Under`, `Both Teams Score` y `Double Chance`. Cualquier variante por periodo, por equipo o con otro nombre se ignora.
+2. Las selecciones de Doble Oportunidad se normalizan a `1X`, `X2` y `12`.
+3. `impliedNoVig` incorpora una comprobación de coherencia: la probabilidad implícita de `over` debe bajar al subir la línea. Si sube, se descarta todo el OU del partido en vez de recomendar una cuota que no corresponde al mercado.
+4. Pruebas nuevas: `tests/api-football-odds.test.js` (mercados de periodo, OU incompleto y DC) y `tests/odds-coherence.test.js` (monotonía del OU). La suite pasa de 87 a **93/93**.
+
+**Efecto en las métricas.** No cambia el acierto de picks: 84/103 = 81,6%; Top 5 37/43 = 86,0%; Top 10 57/69 = 82,6%; todas las selecciones 1.252/2.495 = 50,2%. El backtest de picks con cuota pierde su única apuesta (la cuota falsa de 2.62), lo cual es más honesto que contabilizarla. El backtest de value bets conserva la única aceptada (BTTS, perdida, −4,12 u); las 30 OU invalidadas ya no pueden recomendarse.
+
+**Lectura correcta.** Este hallazgo refuerza una conclusión anterior: las value bets no son una fuente principal de decisión. Con 45 filas de 3 partidos no había muestra suficiente para evaluar el módulo; además, una parte de esas filas comparaba probabilidades de partido completo con cuotas de primera parte. Hasta acumular cuotas de partido completo verificadas, el Top confianza debe seguir basándose en el pick principal y no en el edge contra el mercado.

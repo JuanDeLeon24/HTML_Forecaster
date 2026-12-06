@@ -5,6 +5,13 @@ const { RateLimitedClient } = require('../../lib/http');
 
 const STATUS = { NS: 'notstarted', '1H': 'inprogress', HT: 'inprogress', '2H': 'inprogress', ET: 'inprogress', BT: 'inprogress', P: 'inprogress', SUSP: 'postponed', INT: 'postponed', FT: 'finished', AET: 'finished', PEN: 'finished', PST: 'postponed', CANC: 'canceled', ABD: 'canceled', AWD: 'finished', WO: 'finished', TBD: 'notstarted' };
 
+// API-Football también publica "Goals Over/Under First Half", "… - Second
+// Half", "… Home", "… Away" y variantes de BTTS/DC por periodo. Esos mercados
+// no son comparables con el modelo de partido completo: mezclarlos producía
+// cuotas de 4.5 para un over 2.5 y value bets falsas. Solo se aceptan los
+// nombres exactos de partido completo.
+const FULL_TIME_MARKETS = new Set(['match winner', 'goals over/under', 'both teams score', 'double chance']);
+
 class ApiFootballProvider extends BaseProvider {
   constructor({ baseUrl = config.apiFootball.baseUrl, apiKey = config.apiFootball.apiKey, http } = {}) {
     super();
@@ -152,23 +159,27 @@ class ApiFootballProvider extends BaseProvider {
     for (const b of json?.response ?? []) {
       for (const bk of b.bookmakers ?? []) {
         for (const bet of bk.bets ?? []) {
-          const name = String(bet.name).toLowerCase();
+          const name = String(bet.name).toLowerCase().trim();
+          if (!FULL_TIME_MARKETS.has(name)) continue;
           for (const v of bet.values ?? []) {
             const odd = parseFloat(v.odd);
             if (!Number.isFinite(odd) || odd <= 1) continue;
-            if (name.includes('match winner')) {
+            if (name === 'match winner') {
               const sel = v.value === 'Home' ? '1' : v.value === 'Draw' ? 'X' : v.value === 'Away' ? '2' : null;
               if (sel) out.push({ market: '1X2', selection: sel, line: 0, decimalOdds: odd, source: 'api-football:'+String(bk.id??bk.name??'unknown') });
-            } else if (name.includes('goals over/under')) {
+            } else if (name === 'goals over/under') {
               const m = String(v.value).match(/(Over|Under)\s+([\d.]+)/i);
               if (m) out.push({ market: 'OU', selection: m[1].toLowerCase() === 'over' ? 'over' : 'under', line: parseFloat(m[2]), decimalOdds: odd, source: 'api-football:'+String(bk.id??bk.name??'unknown') });
-            } else if (name.includes('both teams score')) {
+            } else if (name === 'both teams score') {
               const sel = /^yes$/i.test(v.value) ? 'yes' : /^no$/i.test(v.value) ? 'no' : null;
               if(!sel)continue;
               out.push({ market: 'BTTS', selection: sel, line: 0, decimalOdds: odd, source: 'api-football:'+String(bk.id??bk.name??'unknown') });
-            } else if (name.includes('double chance')) {
-              const sel = String(v.value).replace(/\s/g, '').toUpperCase();
-              out.push({ market: 'DC', selection: sel, line: 0, decimalOdds: odd, source: 'api-football:'+String(bk.id??bk.name??'unknown') });
+            } else if (name === 'double chance') {
+              const raw = String(v.value).replace(/\s/g, '').toLowerCase();
+              const sel = raw === 'home/draw' || raw === '1x' ? '1X'
+                : raw === 'draw/away' || raw === 'x2' ? 'X2'
+                  : raw === 'home/away' || raw === '12' ? '12' : null;
+              if (sel) out.push({ market: 'DC', selection: sel, line: 0, decimalOdds: odd, source: 'api-football:'+String(bk.id??bk.name??'unknown') });
             }
           }
         }
