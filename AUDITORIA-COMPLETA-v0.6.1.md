@@ -1135,6 +1135,7 @@ Por grado de confianza: A 13/15 (86,7%), B 24/29 (82,8%), C 45/56 (80,4%), D 2/3
 - La definición de córners y tarjetas del proveedor puede no coincidir con la de las referencias externas; las comparaciones son orientativas.
 - Las referencias de Taktik, Accurena y Matchday Briefing son estimaciones, no probabilidades certificadas ni resultados.
 - La tabla de `/history` muestra como máximo las 500 filas más recientes por consulta; para el acumulado completo hay que usar `/performance` (pickAudit) o la exportación CSV, que no tienen ese límite.
+- El Top 5 diario se reconstruye a posteriori con los picks ya liquidados. En las fechas auditadas no había pendientes (0 del 27 nov al 5 dic), así que el orden coincide con el de los picks emitidos; en fechas con partidos pendientes el orden podría cambiar. Para una auditoría estrictamente prospectiva habría que congelar el ranking antes de cada kickoff.
 - La API-Football tenía la cuota diaria agotada y Wplay devolvía HTTP 404; la auditoría usó la base ya guardada y Football-Data como respaldo.
 
 ### 26.7 Contraste con la auditoría externa del 6 de diciembre
