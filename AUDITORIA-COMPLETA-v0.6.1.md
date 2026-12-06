@@ -1189,7 +1189,7 @@ La UI ya no llama «cuota justa» a ese número: muestra «cuota de equilibrio (
 
 - **Jornadas pasadas liquidadas**: del 27 de noviembre al 5 de diciembre, 0 predicciones pendientes. Las 396 abiertas son del 6 de diciembre, día aún en juego.
 - **Exportación CSV**: 2.891 filas y 13 columnas (`fecha`, `partido`, `torneo`, `mercado`, `seleccion`, `linea`, `probabilidad`, `prob_cruda`, `confianza`, `cuota`, `pick`, `estado`, `resultado`). Contiene 1.252 ACERTADA, 1.243 FALLADA y 396 PENDIENTE. Entre los picks principales: 84 ACERTADA, 19 FALLADA y 16 PENDIENTE.
-- **Producción**: `/api/health` responde `ok: true`, con 9.917 partidos, 3.002 pronósticos, 2.495 liquidadas, 4.566 reemplazadas y 0 anuladas.
+- **Producción**: `/api/health` responde `ok: true`, con 9.917 partidos, 3.187 versiones de pronóstico, 2.495 predicciones liquidadas, 4.870 filas reemplazadas y 0 anuladas.
 - **Top confianza del 6 dic**: 8 picks fiables y 8 excluidos. El primer pick fiable es Getafe–Valencia U3.5 (86,8%); el primero excluido sigue siendo Schalke–Dortmund O1.5 (96,5%).
 
 ### 27. Bug de cuotas API-Football: mercados de periodo mezclados
@@ -1211,7 +1211,7 @@ La auditoría del CSV de value bets destapó un problema que no era de calibraci
 | Value bets OU | 30 | 30 (marcadas como inválidas) |
 | Picks con cuota | 1 (falsa) | 0 |
 
-Las 30 value bets OU se conservan para trazabilidad, pero quedan con `accepted=0`, `stake=0` y el motivo `dato invalidado: cuota OU de periodo (1ª/2ª parte)`. La única value bet aceptada era un BTTS (mercado de partido completo), no un total; se mantiene. El resto de cuotas 1X2 y BTTS también se mantiene: no estaban afectadas por el periodo.
+Las 30 value bets OU se conservan para trazabilidad, pero quedan con `accepted=0`, `stake=0` y el motivo `dato invalidado: cuota OU de periodo (1ª/2ª parte)`. La única value bet aceptada era un BTTS (mercado de partido completo), no un total; se mantiene y perdió −4,12 u. Las 48 cuotas 1X2 y 32 BTTS conservadas también son de partido completo: hay exactamente 3 y 2 selecciones por partido, sin duplicados por periodo, y los niveles de BTTS (sí 1,44–2,00) corresponden a tiempo completo, no a primera parte.
 
 **Corrección.**
 
@@ -1223,3 +1223,14 @@ Las 30 value bets OU se conservan para trazabilidad, pero quedan con `accepted=0
 **Efecto en las métricas.** No cambia el acierto de picks: 84/103 = 81,6%; Top 5 37/43 = 86,0%; Top 10 57/69 = 82,6%; todas las selecciones 1.252/2.495 = 50,2%. El backtest de picks con cuota pierde su única apuesta (la cuota falsa de 2.62), lo cual es más honesto que contabilizarla. El backtest de value bets conserva la única aceptada (BTTS, perdida, −4,12 u); las 30 OU invalidadas ya no pueden recomendarse.
 
 **Lectura correcta.** Este hallazgo refuerza una conclusión anterior: las value bets no son una fuente principal de decisión. Con 45 filas de 3 partidos no había muestra suficiente para evaluar el módulo; además, una parte de esas filas comparaba probabilidades de partido completo con cuotas de primera parte. Hasta acumular cuotas de partido completo verificadas, el Top confianza debe seguir basándose en el pick principal y no en el edge contra el mercado.
+
+### 27.1 Verificación final (6 dic)
+
+- **Suite**: 93/93 pruebas.
+- **Partidos jugados**: 0 partidos finalizados con predicciones vigentes sin liquidar. Las 396 pendientes son 92 filas de 4 partidos en juego y 304 de 12 partidos aún no iniciados, todas del 6 dic; no hay pendientes de días anteriores.
+- **Export de predicciones**: 2.891 filas (1.252 ACERTADA, 1.243 FALLADA, 396 PENDIENTE), 119 picks (84/19/16) y 0 picks con cuota. Se elimina la única cuota falsa que quedaba.
+- **Export de value bets**: 45 filas, 1 aceptada (BTTS no, perdida, −4,12 u), 44 descartadas y 30 marcadas como dato invalidado.
+- **Cuotas**: 80 filas de 16 partidos (48 1X2 + 32 BTTS), 0 OU y 0 DC malformadas; 0 predicciones OU con cuota. Los 32 BTTS son de tiempo completo (2 por partido, sin duplicados de periodo).
+- **Top confianza**: 16 candidatos, 8 fiables y 8 excluidos; 0 value bets aceptadas en las recomendaciones del 6 dic.
+- **Producción**: `/api/health` en `ok: true`, 0 anuladas, planificador activo (`SCHEDULER_ENABLED=1`, liquidación cada 3 h).
+- **Sincronización**: `backend`, `frontend`, `scripts`, `tests` y `standalone` idénticos entre repo y producción; `dist/HTML_Forecaster.html` regenerado por CI y con el mismo SHA-256 en ambos.
