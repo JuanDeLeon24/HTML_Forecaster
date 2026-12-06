@@ -1245,7 +1245,7 @@ La rama de auditoría del otro agente se integró en `unificacion-v0.6` y se des
 
 1. `pickAudit` reconstruye el Top 10 diario con el **último pronóstico creado antes del inicio** de cada partido, sin fuga de datos. Conserva pendientes y anulados en su posición; no los sustituye por picks peores. Ya no ordena solo con los picks ya liquidados.
 2. Desgloses nuevos por **posición diaria, selección/línea, probabilidad y versión del modelo**. El IC95 sigue siendo orientativo y no corrige la dependencia entre partidos.
-3. `lineAudit` agrupa por mercado/selección/línea y calcula Brier, ECE y brecha. No activa ninguna calibración: con 103 picks por línea, el mínimo de 300 no se alcanza y el candidato queda en `none`.
+3. `lineAudit` agrupa por mercado/selección/línea y calcula Brier, ECE y brecha. No activa ninguna calibración: ningún grupo alcanza el mínimo de 300 (el mayor tiene 103) y el candidato queda en `none`.
 4. `snapshotAudit` audita **capturas reales** de la vista mostrada, no reconstrucciones. La tabla `ranking_snapshots` guarda la primera captura por fecha y modo; la evaluación excluye filas ya iniciadas y exige coincidencia exacta de partido, mercado, selección y línea.
 5. La exportación incorpora `match_id`, `forecast_id`, `version_modelo`, `emitido_utc` y `liquidado_utc` (18 columnas en predicciones, 20 en value bets). También se registra `under 0.5` en pronósticos nuevos; es una fila más, no un pick.
 
