@@ -300,3 +300,25 @@ CREATE TABLE IF NOT EXISTS ranking_snapshots (
  id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL, mode TEXT NOT NULL CHECK(mode IN ('filtered','unfiltered')), captured_at INTEGER NOT NULL, payload_json TEXT NOT NULL,
  UNIQUE(day,mode,payload_json)
 );
+-- All emitted versions remain available for longitudinal analysis. Only the
+-- current pick contributes to the application's primary performance metrics.
+CREATE VIEW IF NOT EXISTS prediction_history_results AS
+SELECT p.id AS prediction_id, p.forecast_id, p.match_id, f.model_version,
+       f.is_latest, p.created_at, m.start_time, p.market, p.selection, p.line,
+       p.probability, p.confidence_score, p.is_pick, m.status,
+       m.home_goals, m.away_goals, p.void, p.outcome AS recorded_outcome,
+       CASE
+         WHEN p.created_at >= m.start_time OR m.status <> 'finished'
+           OR m.home_goals IS NULL OR m.away_goals IS NULL THEN NULL
+         WHEN p.outcome IS NOT NULL THEN p.outcome
+         WHEN p.market = '1X2' THEN CASE p.selection WHEN '1' THEN m.home_goals > m.away_goals WHEN 'X' THEN m.home_goals = m.away_goals WHEN '2' THEN m.home_goals < m.away_goals END
+         WHEN p.market = 'DC' THEN CASE p.selection WHEN '1X' THEN m.home_goals >= m.away_goals WHEN 'X2' THEN m.home_goals <= m.away_goals WHEN '12' THEN m.home_goals <> m.away_goals END
+         WHEN p.market = 'OU' THEN CASE p.selection WHEN 'over' THEN m.home_goals + m.away_goals > p.line WHEN 'under' THEN m.home_goals + m.away_goals < p.line END
+         WHEN p.market = 'BTTS' THEN CASE p.selection WHEN 'yes' THEN MIN(m.home_goals,m.away_goals)>0 WHEN 'no' THEN MIN(m.home_goals,m.away_goals)=0 END
+         WHEN p.market = 'TEAM_OU' THEN CASE p.selection WHEN 'home' THEN m.home_goals > p.line WHEN 'away' THEN m.away_goals > p.line END
+         WHEN p.market IN ('CORNERS','CARDS') THEN
+           (SELECT MIN(q.outcome) FROM predictions q WHERE q.match_id=p.match_id
+              AND q.market=p.market AND q.selection=p.selection AND q.line=p.line
+              AND q.void=0 HAVING MIN(q.outcome)=MAX(q.outcome))
+       END AS historical_outcome
+FROM predictions p JOIN forecasts f ON f.id=p.forecast_id JOIN matches m ON m.id=p.match_id;

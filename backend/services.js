@@ -30,6 +30,13 @@ function forecast(date, opts = {}) {
   return runForecasts(from, to, { repos: getRepos(), ...opts });
 }
 
+// Preserve each pre-match forecast even if the results provider is unavailable.
+async function forecastAndSettle(date, opts = {}) {
+  const forecasted = forecast(date, opts);
+  const settled = await settle();
+  return { ...forecasted, settled };
+}
+
 async function settle() {
   const provider=getProvider(), repos=getRepos();
   const result=await settlePending({provider,repos});
@@ -58,4 +65,4 @@ async function daily(date, onProgress) {
   return { bootstrapped, settled, learned, collected, forecasted };
 }
 
-module.exports = { getRepos, setRepos, dayRange, collect, forecast, settle, learn, daily, bootstrap, needsBootstrap };
+module.exports = { getRepos, setRepos, dayRange, collect, forecast, forecastAndSettle, settle, learn, daily, bootstrap, needsBootstrap };

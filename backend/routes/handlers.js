@@ -338,12 +338,12 @@ const routes = [
     if(!['all','selected'].includes(mode))throw new ApiError(400,'Cobertura inválida');
     const r = jobs.start('collect', async (progress) => {
       const collected = await services.collect(date, progress, {coverageMode:mode});
-      const forecasted = services.forecast(date);
+      const forecasted = await services.forecastAndSettle(date);
       return { collected, forecasted };
     });
     return { status: r.alreadyRunning ? 409 : 202, body: r };
   }],
-  ['POST', '/forecast', ({ query, body }) => services.forecast(dateOf(query, body))],
+  ['POST', '/forecast', ({ query, body }) => services.forecastAndSettle(dateOf(query, body))],
   ['POST', '/bootstrap', () => {
     const r = jobs.start('bootstrap', (progress) => services.bootstrap(progress));
     return { status: r.alreadyRunning ? 409 : 202, body: r };

@@ -64,7 +64,7 @@ async function settlePending({ provider, repos, minAgeSec = 9000 }) {
     try {
       const fresh=await refreshMatchResult(m.id, { provider, repos });
       if(!fresh){summary.stillOpen++;continue;}
-      const n = settleMatch(repos, m.id);
+      const n = repos.tx(() => settleMatch(repos, m.id, { allowCountMarkets: fresh.hasFinalStats }));
       if (n > 0) { summary.settledMatches++; summary.predictions += n; } else summary.stillOpen++;
     } catch (err) {
       summary.errors++;

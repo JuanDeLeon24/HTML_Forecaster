@@ -18,6 +18,7 @@ test('integración API: recolectar → pronosticar → consultar todos los endpo
   await services.collect(date, () => {}, { tournaments: [], maxMatches: 0 });
   const fc = (await dispatch('POST', '/forecast', {}, { date })).body;
   assert.equal(fc.forecasted, 6);
+  assert.equal(fc.settled.predictions, 0);
 
   const health = await dispatch('GET', '/health');
   assert.equal(health.status, 200);

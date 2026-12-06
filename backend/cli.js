@@ -27,8 +27,8 @@ async function main() {
   };
   let result;
   switch (cmd) {
-    case 'collect': result = { collected: await services.collect(date, progress), forecasted: services.forecast(date) }; break;
-    case 'forecast': result = services.forecast(date, { includeStarted: process.argv.includes('--include-started') }); break;
+    case 'collect': result = { collected: await services.collect(date, progress), forecasted: await services.forecastAndSettle(date) }; break;
+    case 'forecast': result = await services.forecastAndSettle(date, { includeStarted: process.argv.includes('--include-started') }); break;
     case 'bootstrap': result = await services.bootstrap(progress); break;
     case 'settle': result = await services.settle(); break;
     case 'learn': result = services.learn(); break;
