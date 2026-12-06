@@ -357,7 +357,7 @@ function flattenPredictions({ probabilities: probs, raw, models, oddsRows, pick,
   for (const s of ['1X', 'X2', '12']) push('DC', s, 0, probs.DC[s]);
   for (const [line, p] of Object.entries(probs.OU.over)) {
     push('OU', 'over', Number(line), p, raw.OU.over[line]);
-    if (Number(line) > 0.5) push('OU', 'under', Number(line), 1 - p, 1 - raw.OU.over[line]);
+    push('OU', 'under', Number(line), 1 - p, 1 - raw.OU.over[line]);
   }
   push('BTTS', 'yes', 0, probs.BTTS.yes, raw.BTTS.yes);
   push('BTTS', 'no', 0, probs.BTTS.no, 1 - raw.BTTS.yes);

@@ -294,3 +294,9 @@ CREATE VIEW IF NOT EXISTS recent_matches AS
 CREATE VIEW IF NOT EXISTS model_roi AS
   SELECT strategy, AVG(roi) AS avg_roi, SUM(profit) AS total_profit, MAX(created_at) AS last_run
   FROM backtesting_results GROUP BY strategy;
+
+-- Immutable snapshots of a displayed ranking, not a betting ledger.
+CREATE TABLE IF NOT EXISTS ranking_snapshots (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL, mode TEXT NOT NULL CHECK(mode IN ('filtered','unfiltered')), captured_at INTEGER NOT NULL, payload_json TEXT NOT NULL,
+ UNIQUE(day,mode,payload_json)
+);

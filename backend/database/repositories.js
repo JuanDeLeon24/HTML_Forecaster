@@ -325,9 +325,32 @@ function createRepositories(db) {
     if(onlyPicks)where.push('p.is_pick=1');
     const join=' FROM predictions p JOIN forecasts f ON f.id=p.forecast_id JOIN matches m ON m.id=p.match_id JOIN teams h ON h.id=m.home_team_id JOIN teams a ON a.id=m.away_team_id WHERE '+where.join(' AND ');
     const stats=db.get('SELECT COUNT(*) total, COALESCE(SUM(p.void=0 AND p.outcome IS NULL),0) pendientes, COALESCE(SUM(p.void=0 AND p.outcome=1),0) acertadas, COALESCE(SUM(p.void=0 AND p.outcome=0),0) falladas, COALESCE(SUM(p.void=1),0) anuladas'+join,...args);
-    const rows=db.all('SELECT p.*,m.start_time,m.status,m.tournament_name,m.home_goals,m.away_goals,h.name home_name,a.name away_name'+join+' ORDER BY p.created_at DESC,p.id DESC LIMIT ? OFFSET ?',...args,limit,offset);
+    const rows=db.all('SELECT p.*,f.model_version,f.created_at forecast_created_at,m.start_time,m.status,m.tournament_name,m.home_goals,m.away_goals,h.name home_name,a.name away_name'+join+' ORDER BY p.created_at DESC,p.id DESC LIMIT ? OFFSET ?',...args,limit,offset);
     return {rows,stats};
   }
+  function topConfidenceRows({from,to,market,tournamentId,teamId}={}) {
+    const where=['p.is_pick=1','p.created_at<m.start_time',
+      'f.id=(SELECT x.id FROM forecasts x WHERE x.match_id=m.id AND x.created_at<m.start_time ORDER BY x.created_at DESC,x.id DESC LIMIT 1)'];
+    const args=[];
+    if(from!=null){where.push('m.start_time>=?');args.push(from);}
+    if(to!=null){where.push('m.start_time<?');args.push(to);}
+    if(market){where.push('p.market=?');args.push(market);}
+    if(tournamentId){where.push('m.tournament_id=?');args.push(tournamentId);}
+    if(teamId){where.push('(m.home_team_id=? OR m.away_team_id=?)');args.push(teamId,teamId);}
+    return db.all(`SELECT p.*,m.start_time,f.model_version,f.quality_json FROM predictions p JOIN forecasts f ON f.id=p.forecast_id JOIN matches m ON m.id=p.match_id WHERE ${where.join(' AND ')} ORDER BY m.start_time,m.id`,...args).map(r=>{
+      let quality=null;try{quality=JSON.parse(r.quality_json)?.score??null;}catch{}
+      const {quality_json,...rest}=r;return {...rest,confidence_score:r.confidence_score??quality};
+    });
+  }
+  function saveRankingSnapshot(date,mode,rows,capturedAt) {
+    const payload=JSON.stringify(rows);
+    db.run('INSERT OR IGNORE INTO ranking_snapshots(day,mode,captured_at,payload_json) VALUES(?,?,?,?)',date,mode,capturedAt,payload);
+    return db.get('SELECT id,captured_at FROM ranking_snapshots WHERE day=? AND mode=? AND payload_json=?',date,mode,payload);
+  }
+  function rankingSnapshots(date,limit=100) {
+    return db.all('SELECT id,day,mode,captured_at,payload_json FROM ranking_snapshots WHERE (? IS NULL OR day=?) ORDER BY captured_at DESC,id DESC LIMIT ?',date??null,date??null,limit).map(({payload_json,...r})=>({...r,rows:JSON.parse(payload_json)}));
+  }
+
   /** Predicciones liquidadas con filtros opcionales (para métricas e historial). */
   function settledPredictions({ from, to, market, tournamentId, teamId, onlyPicks, limit } = {}) {
     const where = ['p.outcome IS NOT NULL', 'p.void=0', 'p.created_at < m.start_time', `p.forecast_id=(SELECT f.id FROM forecasts f WHERE f.match_id=m.id AND f.created_at<m.start_time ORDER BY f.created_at DESC,f.id DESC LIMIT 1)`];
@@ -553,7 +576,7 @@ function createRepositories(db) {
     upsertTeam, upsertTournament, upsertMatch, saveStats, saveIncidents, linkH2H, saveStandings, saveOdds, saveHistoricalOdds, historicalOddsFor,
     getMatch, matchesBetween, matchTimesBetween, teamHistory, h2hHistory, hasStats, allFinishedMatches, goalBaseline, xgBaseline, standingFor,
     oddsFor, incidentsFor, statsFor, saveForecast, latestForecast, forecastsBetween, predictionsForForecast,
-    openPredictionMatches, openPredictionsFor, predictionPage, settlePrediction, setPostAnalysis, settledPredictions, history,
+    openPredictionMatches, openPredictionsFor, predictionPage, settlePrediction, setPostAnalysis, settledPredictions, topConfidenceRows, saveRankingSnapshot, rankingSnapshots, history,
     picksForForecasts, settledLambdas, settledForecastOutputs, saveModelPredictions, saveValueBets, openValueBets, settleValueBet, applyDailyExposure,
     valueBetsBetween, settledValueBets, modelPredictionsFor, saveEloSnapshot, recordTraining, recordCalibration, recordBacktest, trainingHistory,
     latestCalibration, tournamentsList, teamsSearch, getParam, setParam, allParams, startRun, finishRun, lastRuns, lastCollectionFor, readyTeamIds, counts,

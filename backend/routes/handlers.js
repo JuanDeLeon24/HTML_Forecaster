@@ -18,6 +18,7 @@ const { buildRankings, opportunitiesFor } = require('../engine/ranking');
 const { jointProbability } = require('../engine/combinations');
 const { fullReport, monitoring } = require('../validation/metrics');
 const { auditPicks } = require('../validation/pickAudit');
+const { auditLines } = require('../validation/lineAudit');
 const { runBacktests } = require('../backtesting');
 const { collect1X2, blendLoss } = require('../learning/weights');
 const { detectDrift } = require('../learning/walkForward');
@@ -112,6 +113,27 @@ const routes = [
     return { date, ...rk };
   }],
 
+  ['POST', '/rankings/snapshot', ({query,body})=>{
+    const date=dateOf(query,body),mode=body?.mode;
+    if(!['filtered','unfiltered'].includes(mode)||!Array.isArray(body?.rows)||body.rows.length>10)throw new ApiError(400,'Vista de ranking inválida');
+    const repos=services.getRepos(),[from,to]=services.dayRange(date),at=nowSec();
+    const rk=buildRankings(repos.forecastsBetween(from,to),10);
+    const rows=(mode==='filtered'?rk.confidenceReliable:rk.confidence).map(r=>({
+      matchId:r.matchId,forecastId:r.forecastId,modelVersion:r.modelVersion,issuedAt:r.issuedAt,startTime:r.startTime,
+      market:r.market,selection:r.selection,line:r.line,probability:r.probability,confidenceScore:r.confidenceScore,
+      qualityScore:r.qualityScore,riskFlags:r.riskFlags,match:r.match,tournament:r.tournament,label:r.label
+    }));
+    const identity=r=>[r.matchId,r.forecastId,r.market,r.selection,r.line,r.probability];
+    if(JSON.stringify(rows.map(identity))!==JSON.stringify(body.rows.map(r=>r&&identity(r))))throw new ApiError(409,'El ranking cambió; vuelve a cargar para registrar la vista exacta.');
+    if(!rows.some(r=>r.issuedAt<at&&r.startTime>at))return {saved:false,reason:'Sin pronósticos futuros en la vista'};
+    const saved=repos.saveRankingSnapshot(date,mode,rows,at);
+    return {saved:true,id:saved.id,capturedAt:saved.captured_at};
+  }],
+  ['GET','/rankings/snapshots',({query})=>{
+    const date=query.date?dateOf(query):null;
+    return {items:services.getRepos().rankingSnapshots(date)};
+  }],
+
   ['POST', '/combination', ({ body }) => {
     const { matchId, legs } = body || {};
     if (typeof matchId!=='string' || !Array.isArray(legs) || !legs.length || legs.length>12 || legs.some(l=>!l||typeof l!=='object'||!validLeg({...l,line:l.line??0}))) throw new ApiError(400, 'Se requiere matchId y legs[]');
@@ -134,7 +156,8 @@ const routes = [
     return {
       ...fullReport(rows), params, learnedHistory: repos.allParams(), monitoring: monitoring(rows, config.timezone),
       // Auditoría específica del pick principal: una selección por partido, IC95 y Top confianza diario.
-      pickAudit: auditPicks(repos.settledPredictions(filters), { topN: 5 }),
+      pickAudit: auditPicks(repos.topConfidenceRows(filters), { topN: 10 }),
+      lineAudit: auditLines(rows),
       trainingHistory: repos.trainingHistory ? repos.trainingHistory(30) : [], calibrationResults: repos.latestCalibration ? repos.latestCalibration() : [], drift,
     };
   }],
@@ -289,11 +312,11 @@ const routes = [
       const all=[];
       for(let offset=0;offset<100000;offset+=1000){
         const page=repos.predictionPage({...filter,limit:1000,offset});
-        for(const p of page.rows)all.push([new Date(p.start_time*1000).toISOString(),p.home_name+' vs '+p.away_name,p.tournament_name,p.market,p.selection,p.line,p.probability,p.raw_probability??p.probability,p.confidence_score,p.odds,p.is_pick?'SI':'NO',p.void?'ANULADA':p.outcome===1?'ACERTADA':p.outcome===0?'FALLADA':'PENDIENTE',p.void?'ANULADA':p.outcome===null?'':p.outcome===1?'ACIERTO':'FALLO']);
+        for(const p of page.rows)all.push([new Date(p.start_time*1000).toISOString(),p.home_name+' vs '+p.away_name,p.tournament_name,p.market,p.selection,p.line,p.probability,p.raw_probability??p.probability,p.confidence_score,p.odds,p.is_pick?'SI':'NO',p.void?'ANULADA':p.outcome===1?'ACERTADA':p.outcome===0?'FALLADA':'PENDIENTE',p.void?'ANULADA':p.outcome===null?'':p.outcome===1?'ACIERTO':'FALLO',p.match_id,p.forecast_id,p.model_version,p.created_at?new Date(p.created_at*1000).toISOString():null,p.settled_at?new Date(p.settled_at*1000).toISOString():null]);
         if(page.rows.length<1000)break;
         if(offset+1000>=100000&&page.stats.total>100000)throw new ApiError(422,'Acota el rango de exportación a 100000 filas');
       }
-      rows = [line(['fecha', 'partido', 'torneo', 'mercado', 'seleccion', 'linea', 'probabilidad', 'prob_cruda', 'confianza', 'cuota', 'pick', 'estado', 'resultado'])];
+      rows = [line(['fecha', 'partido', 'torneo', 'mercado', 'seleccion', 'linea', 'probabilidad', 'prob_cruda', 'confianza', 'cuota', 'pick', 'estado', 'resultado','match_id','forecast_id','version_modelo','emitido_utc','liquidado_utc'])];
       for (const r of all) rows.push(line(r));
     }
     return { type: query.type || 'predictions', filename: `html_forecaster_${query.type || 'predicciones'}.csv`, csv: rows.join('\n') };

@@ -26,6 +26,7 @@ test('pick audit: solo picks, un pick por partido y Top 5 diario reconstruido', 
   assert.equal(a.topDaily.length, 2);
   const day1 = a.topDaily.find((d) => d.date === '2026-12-01');
   assert.equal(day1.candidates, 6);
+  assert.equal(a.topOverall.selected,9);assert.equal(a.topOverall.pending,1);
   assert.equal(day1.n, 5);
   assert.equal(day1.wins, 5);
   assert.equal(day1.all.n, 6);

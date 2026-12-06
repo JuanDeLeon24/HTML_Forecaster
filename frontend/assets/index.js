@@ -146,7 +146,7 @@ function renderKpis() {
     ['Brier histórico', o?.n ? HF.n(o.brier, 3) : '—', o?.n ? `${o.n} predicciones liquidadas` : 'aún sin resultados'],
     ['Calibración (ECE)', o?.n ? HF.pct(o.ece, 1) : '—', 'error medio entre prob. y frecuencia'],
     ['Acierto picks', pa?.n ? HF.pct(pa.hitRate, 1) : '—', pa?.n ? `${pa.wins}/${pa.n} · IC95 ${HF.pct(pa.interval?.low, 1)}–${HF.pct(pa.interval?.high, 1)}` : ''],
-    ['Top 5 confianza', top?.n ? HF.pct(top.hitRate, 1) : '—', top?.n ? `${top.wins}/${top.n} picks diarios` : ''],
+    ['Top 10 reconstruido', top?.n ? HF.pct(top.hitRate, 1) : '—', top?.selected ? `${top.n}/${top.selected} liquidados · sin filtro histórico` : 'sin muestra'],
     ['Yield picks', pk?.bets ? HF.pct(pk.yield, 1) : '—', pk?.bets ? `${pk.bets} con cuota` : 'sin cuotas liquidadas'],
   );
   $('kpis').innerHTML = kp.map(([l, v, s]) => `<div class="panel kpi"><div class="l">${l}</div><div class="v num">${v}</div><div class="text-xs muted">${s}</div></div>`).join('');
@@ -175,13 +175,19 @@ function renderRanking() {
     const excluded = state.rankings?.confidenceExcluded || [];
     if (Array.isArray(reliable)) list = state.showExcluded ? all : reliable;
     banner = `<div class="panel-b flex flex-wrap items-center gap-2 text-xs muted">
-      <span>${state.showExcluded ? 'Vista sin filtro: incluye picks con señales de riesgo.' : 'Vista filtrada: solo picks con fiabilidad suficiente.'}${excluded.length ? ` ${excluded.length} excluido${excluded.length === 1 ? '' : 's'} del Top.` : ''}</span>
+      <span>${state.showExcluded ? 'Vista sin filtro: incluye picks con señales de riesgo.' : 'Vista filtrada: picks sin ciertas alertas heurísticas (filtro no validado).'}${excluded.length ? ` ${excluded.length} excluido${excluded.length === 1 ? '' : 's'} del Top.` : ''}</span>
       <button class="btn btn-ghost" id="toggle-excluded">${state.showExcluded ? 'Aplicar filtro de fiabilidad' : 'Ver también los excluidos'}</button>
-      <span>El filtro no cambia la probabilidad: solo oculta señales de sobreconfianza (resultados extremos, λ alto, sin xG o probabilidad ≥90%).</span></div>`;
+      <span>El filtro no cambia la probabilidad ni demuestra mayor acierto.</span><span id="snapshot-state" class="muted"></span><button class="btn btn-ghost" id="snapshot-export">Exportar capturas</button></div>`;
   }
   const attachToggle = () => {
     const b = $('toggle-excluded');
     if (b) b.onclick = () => { state.showExcluded = !state.showExcluded; renderRanking(); };
+    const e=$('snapshot-export');if(e)e.onclick=async()=>{try{const r=await HF.api(`/rankings/snapshots?date=${state.date}`);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(r.items,null,2)],{type:'application/json'}));a.download='top-confianza-'+state.date+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}catch(err){const el=$('snapshot-state');if(el)el.textContent=err.message;}};
+    if(state.tab==='confidence'&&list.length&&state.date===HF.today()){
+      const el=$('snapshot-state');const body={date:state.date,mode:state.showExcluded?'unfiltered':'filtered',rows:list.map(r=>({matchId:r.matchId,forecastId:r.forecastId,market:r.market,selection:r.selection,line:r.line,probability:r.probability}))};
+      if(el)el.textContent='Registrando vista…';
+      HF.api('/rankings/snapshot',{method:'POST',body}).then(r=>{if(el?.isConnected)el.textContent=r.saved?'Vista registrada #'+r.id:r.reason||'Sin captura';}).catch(err=>{if(el?.isConnected)el.textContent='No se registró: '+err.message;});
+    }
   };
   if (!list.length) {
     const msg = state.tab === 'value' ? 'No hay cuotas registradas con valor esperado positivo para esta fecha.'
