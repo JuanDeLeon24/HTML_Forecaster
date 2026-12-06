@@ -102,14 +102,14 @@ function gammaPosterior(values, weights, prior, k) {
  * @param {object} baseline { home, away } medias de goles del pool
  * @param {number} refTime unix del partido a pronosticar (para decaimiento temporal)
  */
-function buildTeamProfile(teamId, rows, venue, baseline, refTime, params = config.model, xgBase = null) {
+function buildTeamProfile(teamId, rows, venue, baseline, refTime, params = config.model, xgBase = null, discountedId = null) {
   const games = rows.filter(r=>r.start_time<refTime&&(r.home_team_id===teamId||r.away_team_id===teamId)&&Number.isInteger(r.home_goals)&&Number.isInteger(r.away_goals)).sort((a,b)=>b.start_time-a.start_time).map(r=>perspective(r,teamId));
   const venueGames = games.filter((g) => g.isHome === (venue === 'home'));
 
   // Fuerzas ataque/defensa normalizadas (Maher): ajuste por sede + decaimiento temporal + encogimiento
   const mu = (baseline.home + baseline.away) / 2;
   const h = Math.sqrt(baseline.home / baseline.away);
-  const weights = games.map((g) => 0.5 ** (Math.max(0, refTime - g.startTime) / 86400 / params.decayHalfLifeDays));
+  const weights = games.map((g) => (g.matchId === discountedId ? 0.5 : 1) * 0.5 ** (Math.max(0, refTime - g.startTime) / 86400 / params.decayHalfLifeDays));
   const adjScored = games.map((g) => (g.isHome ? g.gf / h : g.gf * h));
   const adjConceded = games.map((g) => (g.isHome ? g.ga * h : g.ga / h));
   const atkPost = gammaPosterior(adjScored, weights, mu, params.shrinkageGames);

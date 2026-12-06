@@ -107,7 +107,27 @@ const routes = [
     const date = dateOf(query);
     const [from, to] = services.dayRange(date);
     const repos = services.getRepos();
-    const rk = buildRankings(repos.forecastsBetween(from, to), Math.min(200,Math.max(1,Number.parseInt(query.limit,10)||10)));
+    const forecasts = repos.forecastsBetween(from, to);
+    const picks = repos.settledPredictions({ onlyPicks: true });
+    const pastMatches = new Map();
+    for (const f of forecasts) {
+      f.marketRecord = {};
+      for (const p of picks) {
+        if (!p.settled_at || p.settled_at >= f.createdAt || p.start_time >= f.createdAt) continue;
+        const record = f.marketRecord[p.market] ??= { wins: 0, n: 0 };
+        record.wins += p.outcome;
+        record.n++;
+      }
+      for (const team of Object.values(f.inputs?.profiles || {})) {
+        for (const game of (team.matches || []).slice(0, 5)) {
+          if (Math.abs(game.gf - game.ga) < 4) continue;
+          if (!pastMatches.has(game.matchId)) pastMatches.set(game.matchId, repos.getMatch(game.matchId));
+          const past = pastMatches.get(game.matchId);
+          game.opponentName = game.isHome ? past?.away_name : past?.home_name;
+        }
+      }
+    }
+    const rk = buildRankings(forecasts, Math.min(200,Math.max(1,Number.parseInt(query.limit,10)||10)));
     // El ranking de valor refleja la decisión final guardada (incluye el límite de exposición diaria)
     const accepted = new Set(repos.valueBetsBetween(from, to).filter((v) => v.accepted).map((v) => `${v.match_id}|${v.market}|${v.selection}|${v.line}`));
     rk.value = rk.value.filter((v) => accepted.has(`${v.matchId}|${v.market}|${v.selection}|${v.line}`));

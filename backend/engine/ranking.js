@@ -45,9 +45,19 @@ function reliabilityFor(f, leg, p, score) {
   const total = lambdas && Number.isFinite(lambdas.home) && Number.isFinite(lambdas.away) ? lambdas.home + lambdas.away : null;
   if (total !== null && total > 4.5) flags.push({ code: 'lambda_extrema', level: 'medium', text: `λ total ${total.toFixed(2)} (>4,5)` });
   const profiles = [f.inputs?.profiles?.home, f.inputs?.profiles?.away].filter(Boolean);
-  if (profiles.some((x) => (x.matches || []).slice(0, 5).some((m) => Math.abs((m.gf ?? 0) - (m.ga ?? 0)) >= 4))) {
-    flags.push({ code: 'resultado_extremo', level: 'medium', text: 'Resultado reciente con diferencia ≥4 goles' });
+  const extremes = [];
+  for (const side of ['home', 'away']) {
+    for (const m of (f.inputs?.profiles?.[side]?.matches || []).slice(0, 5)) {
+      if (!Number.isFinite(m.gf) || !Number.isFinite(m.ga) || Math.abs(m.gf - m.ga) < 4) continue;
+      const opponent = m.opponentName || 'rival sin registrar';
+      const date = Number.isFinite(m.startTime) ? require('../lib/dates').localDate(m.startTime) : 'fecha sin registrar';
+      const alt = marginal({ probabilities: f.output.outlierScenarios?.[m.matchId] }, leg);
+      const delta = (alt - p) * 100;
+      const effect = Number.isFinite(alt) ? `Peso temporal al 50% en ataque, defensa y xG: ${(p*100).toFixed(2)}% → ${(alt*100).toFixed(2)}% (${delta >= 0 ? '+' : ''}${delta.toFixed(2)} pp).` : 'Sensibilidad sin registrar en esta versión.';
+      extremes.push(`${f.output.match?.[side] || side} ${m.gf}–${m.ga} contra ${opponent} (${date}). ${effect}`);
+    }
   }
+  if (extremes.length) flags.push({ code: 'resultado_extremo', level: 'medium', text: extremes.join(' ') });
   if (profiles.some((x) => (x.xg?.n ?? 0) === 0 && (x.n ?? 0) < 20)) {
     flags.push({ code: 'sin_xg', level: 'low', text: 'Sin xG y muestra corta' });
   }
@@ -83,10 +93,22 @@ function entry(f, leg, extra = {}) {
   const p = marginal(o, leg);
   const score = legScore(f, leg);
   const reliability = reliabilityFor(f, leg, p, score);
+  const raw = o.rawProbabilities;
+  const independent = ['CORNERS', 'CARDS'].includes(leg.market);
+  const applied = o.calibratedMarkets?.includes(independent ? leg.market : '1X2');
+  let original;
+  if (applied && raw) {
+    const g = raw['1X2'];
+    const originalMarkets = { ...raw, DC: g && { '1X': g[1]+g.X, X2: g.X+g[2], 12: g[1]+g[2] },
+      BTTS: Number.isFinite(raw.BTTS?.yes) ? { yes: raw.BTTS.yes, no: 1-raw.BTTS.yes } : null,
+      CORNERS: { over: raw.CORNERS }, CARDS: { over: raw.CARDS } };
+    original = marginal({ probabilities: originalMarkets }, leg);
+  }
   return {
     matchId: o.match.id, forecastId:f.id??null, modelVersion:f.modelVersion??null, issuedAt:f.createdAt??null, match: `${o.match.home} vs ${o.match.away}`, tournament: o.match.tournament, startTime: o.match.startTime,
     market: leg.market, selection: leg.selection, line: leg.line ?? 0, label: label(leg, { home: o.match.home, away: o.match.away }),
     probability: round(p), confidence: round(rankIndex(p, score)), confidenceScore: score, confidenceGrade: grade(score), quality: f.quality.grade, qualityScore: f.quality.score,
+    originalProbability: original, marketRecord: f.marketRecord?.[leg.market],
     reliability, reliable: reliability.reliable, riskFlags: reliability.flags.map((x) => x.text),
     ...extra,
   };

@@ -198,11 +198,12 @@ function renderRanking() {
     return;
   }
   const extraH = state.tab === 'value' ? '<th>Cuota</th><th>Edge</th><th>EV</th><th>Stake</th>' : state.tab === 'combinations' ? '<th>Tipo de estimación</th><th>Compatibilidad</th>' : '';
-  $('rank-body').innerHTML = banner + `<table class="t"><thead><tr><th>#</th><th>Fecha y hora</th><th>Partido</th><th>Selección</th><th>Prob.</th><th>Confianza</th>${extraH}<th>Dato</th></tr></thead><tbody>${list.map((r, i) => `
+  $('rank-body').innerHTML = banner + `<table class="t"><thead><tr><th>#</th><th>Fecha y hora</th><th>Partido</th><th>Selección</th><th>Prob.</th>${state.tab === 'confidence' ? '<th>Original → calibrada</th><th>Acierto histórico del mercado</th>' : ''}<th>Confianza</th>${extraH}<th>Dato</th></tr></thead><tbody>${list.map((r, i) => `
     <tr><td class="num muted">${i + 1}</td><td class="num">${HF.esc(HF.dateTime(state.matches.find(m=>m.id===r.matchId)?.startTime??r.startTime))}</td>
       <td><a href="${HF.link('analysis', { id: r.matchId })}">${HF.esc(r.match)}</a><div class="text-xs muted">${HF.esc(r.tournament || '')}</div></td>
       <td>${HF.esc(r.label)}${r.assumptions?.length ? `<div class="text-xs muted">${HF.esc(r.assumptions.join(' '))}</div>` : ''}${r.riskFlags?.length ? `<div class="text-xs" style="color:var(--warn)">${r.riskFlags.map((x) => HF.esc(x)).join(' · ')}</div>` : ''}${r.reliable === false ? '<div class="text-xs ko">Excluido del Top fiable</div>' : ''}</td>
       <td class="num" style="min-width:90px">${HF.pct(r.probability, 1)}${HF.pbar(r.probability)}</td>
+      ${state.tab === 'confidence' ? `<td>${Number.isFinite(r.originalProbability) ? HF.pct(r.originalProbability,2)+' → '+HF.pct(r.probability,2) : 'Sin calibración validada registrada'}</td><td>${r.marketRecord?.n ? HF.pct(r.marketRecord.wins/r.marketRecord.n,1)+' ('+r.marketRecord.wins+'/'+r.marketRecord.n+' picks previos)' : 'Sin picks previos liquidados'}</td>` : ''}
       <td>${r.confidenceGrade ? HF.cBadge(r.confidenceGrade, r.confidenceScore) : HF.pct(r.confidence, 1)}</td>
       ${state.tab === 'value' ? `<td class="num">${HF.n(r.odds)}</td><td class="num ok">${r.edge !== null && r.edge !== undefined ? '+' + HF.pct(r.edge, 1) : '—'}</td><td class="num ok">+${HF.pct(r.ev, 1)}</td><td class="num">${r.stake !== null && r.stake !== undefined ? HF.n(r.stake) : HF.pct(r.kellyQuarter, 1)}</td>` : ''}
       ${state.tab === 'combinations' ? `<td>${r.probabilityKind==='independence_scenario'?'Independencia no validada':'Matriz / familia'}</td><td class="text-xs muted">Mismo encuentro · no verificada</td>` : ''}

@@ -135,45 +135,7 @@ function calibrate(params, market, p) {
   return calibration.apply(model, p);
 }
 
-/**
- * @param match fila de repos.getMatch
- * @param ctx { repos, ratings (Map de Elo), params, health (salud por mercado) }
- */
-function forecastMatch(match, { repos, ratings, params, health = {} }) {
-  const ref = match.start_time;
-  const names = { home: match.home_name, away: match.away_name };
-  const baseline = resolveBaseline(repos, match.tournament_id, ref);
-  const xgBase = repos.xgBaseline ? repos.xgBaseline(match.tournament_id, ref) : null;
-  const drawRate = baseline.n >= 100 && baseline.draw_rate ? baseline.draw_rate : params.baseDrawRate;
-
-  const home = buildTeamProfile(match.home_team_id, repos.teamHistory(match.home_team_id, ref, 50), 'home', baseline, ref, params, xgBase);
-  const away = buildTeamProfile(match.away_team_id, repos.teamHistory(match.away_team_id, ref, 50), 'away', baseline, ref, params, xgBase);
-  const h2h = summarizeH2H(repos.h2hHistory(match.home_team_id, match.away_team_id, ref, 20), match.home_team_id, match.away_team_id);
-  const oddsRows = repos.oddsFor(match.id).filter(o=>Number.isFinite(o.fetched_at)&&o.fetched_at<ref);
-  const quality = assessQuality({ home, away, h2h, baseline, refTime: ref, oddsCount: oddsRows.length }, params);
-  const sh = match.season_id ? repos.standingFor(match.tournament_id, match.season_id, match.home_team_id) : null;
-  const sa = match.season_id ? repos.standingFor(match.tournament_id, match.season_id, match.away_team_id) : null;
-  const context = { home: sh ? { position: sh.position, points: sh.points, played: sh.played } : null, away: sa ? { position: sa.position, points: sa.points, played: sa.played } : null };
-
-  const matchInfo = {
-    id: match.id, home: names.home, away: names.away, homeId: match.home_team_id, awayId: match.away_team_id,
-    tournament: match.tournament_name, tournamentId: match.tournament_id, startTime: ref, status: match.status,
-  };
-
-  const inputs = { baseline, xgBaseline: xgBase, drawRate, profiles: { home: slimProfile(home), away: slimProfile(away) }, h2h, context };
-
-  if (quality.insufficient) {
-    return {
-      status: 'insufficient', matchInfo, inputs, quality, predictions: [],
-      output: { match: matchInfo, status: 'insufficient', reason: `Muestra insuficiente: local ${home.n}, visitante ${away.n} partidos (mínimo ${params.minTeamSample}). No se emite pronóstico.` },
-    };
-  }
-
-  const eh = ratings.get(match.home_team_id);
-  const ea = ratings.get(match.away_team_id);
-  const ctx = { params, drawRate, eh, ea, home, away, h2h, positionDiff: sh && sa ? sa.position - sh.position : 0 };
-  const core = computeCore(ctx);
-
+function marketOutputs({ home, away, h2h, params }, core) {
   // Matriz final coherente con el ensamble
   let matrix = rescaleMatrix(core.dcMatrix, core.final1X2);
   const goals = marketsFromMatrix(matrix);
@@ -207,6 +169,56 @@ function forecastMatch(match, { repos, ratings, params, health = {} }) {
     CORNERS: cOver ? { over: cOver, expected: corners.expected } : null,
     CARDS: kOver ? { over: kOver, expected: cards.expected } : null,
   };
+  return { probabilities, raw, matrix, coherent, corners, cards };
+}
+
+/**
+ * @param match fila de repos.getMatch
+ * @param ctx { repos, ratings (Map de Elo), params, health (salud por mercado) }
+ */
+function forecastMatch(match, { repos, ratings, params, health = {} }) {
+  const ref = match.start_time;
+  const names = { home: match.home_name, away: match.away_name };
+  const baseline = resolveBaseline(repos, match.tournament_id, ref);
+  const xgBase = repos.xgBaseline ? repos.xgBaseline(match.tournament_id, ref) : null;
+  const drawRate = baseline.n >= 100 && baseline.draw_rate ? baseline.draw_rate : params.baseDrawRate;
+
+  const histories = {
+    home: repos.teamHistory(match.home_team_id, ref, 50),
+    away: repos.teamHistory(match.away_team_id, ref, 50),
+  };
+  function profile(side, discountedId) {
+    return buildTeamProfile(match[side + '_team_id'], histories[side], side, baseline, ref, params, xgBase, discountedId);
+  }
+  const home = profile('home');
+  const away = profile('away');
+  const h2h = summarizeH2H(repos.h2hHistory(match.home_team_id, match.away_team_id, ref, 20), match.home_team_id, match.away_team_id);
+  const oddsRows = repos.oddsFor(match.id).filter(o=>Number.isFinite(o.fetched_at)&&o.fetched_at<ref);
+  const quality = assessQuality({ home, away, h2h, baseline, refTime: ref, oddsCount: oddsRows.length }, params);
+  const sh = match.season_id ? repos.standingFor(match.tournament_id, match.season_id, match.home_team_id) : null;
+  const sa = match.season_id ? repos.standingFor(match.tournament_id, match.season_id, match.away_team_id) : null;
+  const context = { home: sh ? { position: sh.position, points: sh.points, played: sh.played } : null, away: sa ? { position: sa.position, points: sa.points, played: sa.played } : null };
+
+  const matchInfo = {
+    id: match.id, home: names.home, away: names.away, homeId: match.home_team_id, awayId: match.away_team_id,
+    tournament: match.tournament_name, tournamentId: match.tournament_id, startTime: ref, status: match.status,
+  };
+
+  const inputs = { baseline, xgBaseline: xgBase, drawRate, profiles: { home: slimProfile(home), away: slimProfile(away) }, h2h, context };
+
+  if (quality.insufficient) {
+    return {
+      status: 'insufficient', matchInfo, inputs, quality, predictions: [],
+      output: { match: matchInfo, status: 'insufficient', reason: `Muestra insuficiente: local ${home.n}, visitante ${away.n} partidos (mínimo ${params.minTeamSample}). No se emite pronóstico.` },
+    };
+  }
+
+  const eh = ratings.get(match.home_team_id);
+  const ea = ratings.get(match.away_team_id);
+  const ctx = { params, drawRate, eh, ea, home, away, h2h, positionDiff: sh && sa ? sa.position - sh.position : 0 };
+  const core = computeCore(ctx);
+
+  const { probabilities, raw, matrix, coherent, corners, cards } = marketOutputs(ctx, core);
   const calibratedMarkets = Object.keys(params.calibration || {}).filter(m=>!['OU','BTTS'].includes(m));
 
   // --- Comparador de modelos
@@ -280,6 +292,14 @@ function forecastMatch(match, { repos, ratings, params, health = {} }) {
   output.confidence = candidates[0] ? candidates[0].confidenceDetail : null;
   output.legConfidence = Object.fromEntries(candidates.map((c) => [legKey(c), c.confidenceScore]));
   output.alternatives = candidates.slice(1, 6).map(({ confidenceDetail, ...c }) => c);
+  output.outlierScenarios = {};
+  for (const team of [home, away]) {
+    for (const game of team.matches.slice(0, 5)) {
+      if (Math.abs(game.gf - game.ga) < 4 || output.outlierScenarios[game.matchId]) continue;
+      const alternative = { ...ctx, home: profile('home', game.matchId), away: profile('away', game.matchId) };
+      output.outlierScenarios[game.matchId] = roundDeep(marketOutputs(alternative, computeCore(alternative)).probabilities);
+    }
+  }
   if (output.pick) delete output.pick.confidenceDetail;
   output.combinations = suggestCombinations(output);
 
