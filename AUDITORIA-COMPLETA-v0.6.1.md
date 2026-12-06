@@ -1134,6 +1134,7 @@ Por grado de confianza: A 13/15 (86,7%), B 24/29 (82,8%), C 45/56 (80,4%), D 2/3
 - La corrección de muestra por sede se validó con dos casos concretos (córners y tarjetas), no con un backtest completo de mercados de conteo.
 - La definición de córners y tarjetas del proveedor puede no coincidir con la de las referencias externas; las comparaciones son orientativas.
 - Las referencias de Taktik, Accurena y Matchday Briefing son estimaciones, no probabilidades certificadas ni resultados.
+- La tabla de `/history` muestra como máximo las 500 filas más recientes por consulta; para el acumulado completo hay que usar `/performance` (pickAudit) o la exportación CSV, que no tienen ese límite.
 - La API-Football tenía la cuota diaria agotada y Wplay devolvía HTTP 404; la auditoría usó la base ya guardada y Football-Data como respaldo.
 
 ### 26.7 Contraste con la auditoría externa del 6 de diciembre
@@ -1182,3 +1183,10 @@ Prueba real contra producción (`POST /api/combination`) con Getafe–Valencia y
 - **Riesgo**: alto. `fairOdds: 3,16` es simplemente 1 / 0,3164, no una cuota ofrecida.
 
 La UI ya no llama «cuota justa» a ese número: muestra «cuota de equilibrio (1 / probabilidad)», advierte que una selección contiene a la otra y que la casa puede rechazar el boleto o liquidarlo como una sola apuesta, y recuerda que la compatibilidad externa no está verificada. Las combinaciones entre mercados correlacionados siguen bloqueadas en el constructor con advertencia.
+
+### 26.10 Estado operativo al cierre del 6 de diciembre
+
+- **Jornadas pasadas liquidadas**: del 27 de noviembre al 5 de diciembre, 0 predicciones pendientes. Las 396 abiertas son del 6 de diciembre, día aún en juego.
+- **Exportación CSV**: 2.891 filas y 13 columnas (`fecha`, `partido`, `torneo`, `mercado`, `seleccion`, `linea`, `probabilidad`, `prob_cruda`, `confianza`, `cuota`, `pick`, `estado`, `resultado`). Contiene 1.252 ACERTADA, 1.243 FALLADA y 396 PENDIENTE. Entre los picks principales: 84 ACERTADA, 19 FALLADA y 16 PENDIENTE.
+- **Producción**: `/api/health` responde `ok: true`, con 9.917 partidos, 3.002 pronósticos, 2.495 liquidadas, 4.566 reemplazadas y 0 anuladas.
+- **Top confianza del 6 dic**: 8 picks fiables y 8 excluidos. El primer pick fiable es Getafe–Valencia U3.5 (86,8%); el primero excluido sigue siendo Schalke–Dortmund O1.5 (96,5%).
