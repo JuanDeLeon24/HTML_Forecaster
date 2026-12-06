@@ -224,9 +224,23 @@ function bindBuilder() {
     
     try {
       const r = await HF.api('/combination', { method: 'POST', body: JSON.stringify({ matchId: data.match.id, legs }) });
-      out.innerHTML = r.available ? `<div class="font-semibold">Probabilidad conjunta: <span class="num">${HF.pct(r.joint, 1)}</span> · riesgo ${HF.esc(r.risk)}</div>
-        <div class="text-xs muted num">Individuales: ${r.individual.map((l) => HF.pct(l.probability, 1)).join(' × ')} = ${HF.pct(r.naiveProduct, 1)} si fueran independientes · cuota justa ${HF.n(r.fairOdds)}</div>
-        ${r.assumptions.length ? `<div class="text-xs muted">${HF.esc(r.assumptions.join(' '))}</div>` : ''}` : `<div class="ko">${HF.esc(r.reason)}</div>`;
+      if (!r.available) { out.innerHTML = `<div class="ko">${HF.esc(r.reason)}</div>`; return; }
+      const dep = r.dependency || {};
+      const relations = (dep.pairs || []).map((p) => `${p.first} ↔ ${p.second}: ${p.relation}`);
+      const risky = dep.hasRedundancy || dep.hasExclusive || dep.hasUnknown || r.risk === 'alto';
+      const advice = dep.hasRedundancy
+        ? 'Una selección contiene a la otra o comparten el mismo resultado: la casa puede rechazar el boleto o liquidarlo como una sola apuesta.'
+        : dep.hasExclusive
+          ? 'Las selecciones se excluyen entre sí: la probabilidad conjunta es cero.'
+          : dep.hasUnknown
+            ? 'Hay mercados sin dependencia modelada: el intervalo es amplio y la probabilidad conjunta es solo un escenario.'
+            : 'La dependencia está evaluada con la matriz de marcadores, pero la aceptación real del boleto no está verificada.';
+      out.innerHTML = `<div class="font-semibold">Probabilidad conjunta: <span class="num">${HF.pct(r.joint, 1)}</span> · riesgo ${HF.esc(r.risk)}</div>
+        <div class="text-xs muted num">Individuales: ${r.individual.map((l) => HF.pct(l.probability, 1)).join(' × ')} = ${HF.pct(r.naiveProduct, 1)} si fueran independientes</div>
+        <div class="text-xs muted num">Cuota de equilibrio (1 / probabilidad): ${HF.n(r.fairOdds)} — no es una cuota ofrecida ni una recomendación.</div>
+        ${risky ? `<div class="warn-box mt-2 text-xs">${HF.esc(advice)}${relations.length ? ` <span class="num">${HF.esc(relations.join(' · '))}</span>` : ''}</div>` : ''}
+        <div class="text-xs muted">Compatibilidad con la casa de apuestas: no verificada.</div>
+        ${r.assumptions.length ? `<div class="text-xs muted">${HF.esc(r.assumptions.join(' '))}</div>` : ''}`;
     } catch (e) { out.textContent = e.message; }
   }; });
 }

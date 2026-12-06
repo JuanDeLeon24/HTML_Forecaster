@@ -1074,11 +1074,13 @@ Cambios aplicados:
 - **`/api/predictions`**: se añaden `pickWins`, `pickSettled`, `pickLosses`, `pickPrecision` y `stats.pick`. `stats.precision` sigue siendo la precisión de todas las filas para no romper consumidores.
 - **`/api/health` y `/api/predictions`**: `counts.superseded` (filas reemplazadas por una versión nueva del pronóstico) y `counts.annulled` (filas de la versión vigente anuladas al liquidar). Los 4.239 `void` históricos son **reemplazadas**, no apuestas anuladas.
 - **Top confianza**: cada pick lleva `reliable`, `reliability.score` y `riskFlags`. La pestaña muestra por defecto solo picks fiables y permite ver los excluidos. El filtro no altera la probabilidad; solo oculta señales de sobreconfianza.
-- **Córners y tarjetas**: se añaden avisos específicos. En córners, si la línea está a ≤1,5 del promedio reciente de córners de ambos equipos, el pick se excluye (o se marca medio si está a ≤2,5) y se avisa si la muestra es <5 partidos. En tarjetas, se avisa siempre que el modelo no incorpora al árbitro y se aplica la misma regla de proximidad a la línea. Esto excluye del Top fiable a Tottenham–Arsenal (U10.5 córners) y Atlético–Betis (U4.5 tarjetas), que la auditoría externa marcó como riesgo elevado.
+- **Córners y tarjetas**: se añaden avisos específicos. La línea se compara con el total esperado del modelo, no con la suma de promedios: distancia ≤1,5 → señal alta; ≤2,5 → media. Muestra <5 partidos → alta; <10 → media. En tarjetas se avisa siempre que el modelo no incorpora al árbitro. Con el modelo corregido, Tottenham–Arsenal pasa de U10.5 córners (86,2%) a O1.5 (78,4%) y Atlético–Betis de U4.5 tarjetas (85,3%) a O1.5 (78,7%); los picks de córners/tarjetas dejan de ser el pick principal.
+- **`backend/analyzers/countModel.js`**: la muestra por sede (casa/fuera) solo se usa si ambos equipos tienen al menos `minStatsSample` partidos en esa condición. Antes se usaba con 1–3 partidos, lo que producía estimaciones inestables (7,5 córners en Tottenham, 2,56 tarjetas en Atlético). Ahora cae a la muestra global cuando la sede es insuficiente.
+- **Analizador de combinaciones**: ya no llama «cuota justa» al inverso de la probabilidad; muestra «cuota de equilibrio», advierte redundancia/exclusión/dependencia no modelada y recuerda que la compatibilidad con la casa no está verificada.
 
 ### 26.2 Resultado real de los picks principales
 
-Base auditada: 9.917 partidos, 2.812 pronósticos, 7.130 predicciones, 2.495 filas liquidadas, 396 abiertas y 4.239 filas reemplazadas. La liquidación interna coincide con los marcadores reales en las 2.495 filas: 0 discrepancias y 0 filas sin marcador.
+Base auditada: 9.917 partidos. Al cierre del 6 de diciembre, tras recalcular los partidos aún no iniciados, hay 3.002 pronósticos, 2.891 predicciones vigentes (2.495 liquidadas y 396 abiertas), 4.566 filas reemplazadas y 0 anuladas. La auditoría de acierto usa las 2.495 liquidadas; las 4.566 reemplazadas son versiones anteriores, no apuestas anuladas. La liquidación interna coincide con los marcadores reales en las 2.495 filas: 0 discrepancias y 0 filas sin marcador.
 
 | Métrica | Resultado | IC95 |
 |---|---:|---:|
@@ -1111,15 +1113,17 @@ Por grado de confianza: A 13/15 (86,7%), B 24/29 (82,8%), C 45/56 (80,4%), D 2/3
 
 1. **El problema no es el acierto global: es la cola >90%.** El modelo acierta 81,6% de sus picks, pero cuando declara 90–95% solo acierta 2/4. La probabilidad extrema se apoya en resultados recientes muy extremos (1-8, 2-5) y en λ alto, sin xG que module la estimación.
 2. **El Top confianza histórico funciona, pero con muestra pequeña.** 37/43 (86,0%) es mejor que el global, aunque el IC95 es amplio (72,7%–93,4%). No se debe presentar como certeza.
-3. **Los 4.239 `void` no son apuestas anuladas.** Son filas pendientes de versiones anteriores del pronóstico, reemplazadas antes del inicio. Contarlas como anuladas distorsiona la lectura. La versión vigente tiene 0 anuladas.
+3. **Los 4.566 `void` no son apuestas anuladas.** Son filas pendientes de versiones anteriores del pronóstico, reemplazadas antes del inicio. Contarlas como anuladas distorsiona la lectura. La versión vigente tiene 0 anuladas. El contador subió de 4.239 a 4.566 al recalcular el 6 de diciembre con el modelo de conteos corregido.
 4. **Las value bets prácticamente no se están recomendando.** 45 liquidadas: 1 aceptada y perdida (−4,12 u), 44 descartadas con 21 aciertos (47,7%) y cuota media 3,724. El filtro de valor es demasiado restrictivo o el mercado no ofrece edge; no debe usarse como fuente principal.
 5. **No existen informes formales guardados de días pasados.** La auditoría se reconstruyó desde `logs/predictions.log`, `logs/system.log`, la base de datos y `/api/history`; la verificación web se hizo para los partidos citados, no para todos.
+6. **La sobreconfianza de córners/tarjetas tenía una causa concreta.** El modelo usaba promedios de casa/fuera con 1–3 partidos, lo que inflaba la seguridad: el U4.5 de tarjetas de Atlético–Betis cayó de 85,3% a 69,4% al usar la muestra global (2,56 → 3,66 tarjetas esperadas), y el U10.5 de córners de Tottenham–Arsenal de 86,2% a 81,6% (7,5 → 8,0 córners). No era solo un problema de presentación.
 
 ### 26.5 Recomendación operativa
 
 - Usar la pestaña **Top confianza filtrada** como vista por defecto. No apostar por el simple hecho de que una probabilidad sea ≥90%; en esta muestra ese tramo es el peor.
 - Tratar los picks con `riskFlags` como advertencias, no como prohibiciones automáticas: un solo resultado extremo no invalida el pick, pero dos señales medias o una alta sí lo excluyen del Top fiable.
 - No interpretar el 81,6% como rendimiento futuro. El IC95 (73,0%–87,9%) sigue siendo compatible con un rendimiento menor.
+- No usar el analizador de combinaciones para multiplicar probabilidades. Una pata anidada (O1.5 + O2.5) no es un boleto independiente y la casa puede rechazarla o liquidarla como una sola apuesta; la compatibilidad externa no está verificada.
 - Antes de cambiar pesos o cuotas, acumular más jornadas y repetir esta auditoría. Con 103 picks, un solo resultado mueve el porcentaje casi un punto.
 
 ### 26.6 Limitaciones
@@ -1127,6 +1131,9 @@ Por grado de confianza: A 13/15 (86,7%), B 24/29 (82,8%), C 45/56 (80,4%), D 2/3
 - La muestra es pequeña y no es un backtest walk-forward: los picks se reconstruyeron a posteriori.
 - La verificación web cubre los partidos citados, no las 2.495 filas.
 - El filtro de fiabilidad es una regla heurística basada en esta muestra; no está validada fuera de muestra.
+- La corrección de muestra por sede se validó con dos casos concretos (córners y tarjetas), no con un backtest completo de mercados de conteo.
+- La definición de córners y tarjetas del proveedor puede no coincidir con la de las referencias externas; las comparaciones son orientativas.
+- Las referencias de Taktik, Accurena y Matchday Briefing son estimaciones, no probabilidades certificadas ni resultados.
 - La API-Football tenía la cuota diaria agotada y Wplay devolvía HTTP 404; la auditoría usó la base ya guardada y Football-Data como respaldo.
 
 ### 26.7 Contraste con la auditoría externa del 6 de diciembre
@@ -1146,10 +1153,32 @@ La auditoría externa comparó los 10 pronósticos del día con Taktik, Accurena
 | Tottenham–Arsenal | U10.5 córners | 86,2% | 69 / 86 | — | **Excluido**: línea a 0,5 del promedio 11,0 y muestra corta |
 | Atlético–Betis | U4.5 tarjetas | 85,3% | 70 / 93 | ~4,6–4,8 tarjetas | **Excluido**: modelo sin árbitro y línea a 1,3 del promedio del modelo |
 
-Tras aplicar el filtro, el Top fiable queda en 6 picks: Getafe, Rennes, Milan, Athletic, Marseille y Juventus. Es el mismo conjunto que la auditoría externa considera favorable o moderado, salvo Schalke (que la auditoría externa llama moderado pero no considera fiable al 96,5%) y con Milan incluido.
+Antes del recálculo con la muestra por sede corregida, el Top fiable quedaba en 6 picks: Getafe, Rennes, Milan, Athletic, Marseille y Juventus. Ese conjunto cambió al recalcular (ver 26.8): ahora son 8, porque Tottenham y Atlético dejan de proponer córners/tarjetas y pasan a O1.5. Schalke sigue excluido: la auditoría externa lo llama moderado, pero no considera fiable el 96,5%.
 
 **Sobre la sobreconfianza sistemática.** La auditoría externa observa que nuestras probabilidades son más altas que las referencias. En la muestra liquidada, sin embargo, la probabilidad media de los 103 picks fue 81,16% y el acierto observado 81,55% (brecha +0,39 puntos). El problema no es un sesgo global: está concentrado en el tramo >90% (2/4) y en mercados con variables no modeladas (árbitro en tarjetas, línea muy cercana al promedio en córners). Bajar todas las probabilidades un 5%–10% habría empeorado la calibración de los tramos 80–90%, que son los que más aportan.
 
-**Tarjetas.** El modelo actual (`backend/analyzers/cards.js`) reconoce explícitamente que no modela al árbitro. Para Atlético–Betis estima 3,2 tarjetas, mientras que la referencia externa proyecta 4,6–4,8 y Pinnacle da una cuota de 1,65 (60,6% implícito) frente a nuestro 85,3%. Esa discrepancia no se resuelve con la muestra actual: haría falta guardar el árbitro en `matches` y construir su historial de tarjetas. Hasta entonces, el pick se excluye del Top fiable y se muestra con advertencia.
+**Tarjetas.** El modelo actual (`backend/analyzers/cards.js`) reconoce explícitamente que no modela al árbitro. Para Atlético–Betis el pronóstico guardado estimaba 2,56 tarjetas usando 2 partidos en casa y 3 fuera; con la muestra global corregida estima 3,66 y la probabilidad de U4.5 cae de 85,3% a 69,4%. Pinnacle daba una cuota de 1,65 (60,6% implícito), así que la brecha se reduce pero no desaparece. La referencia externa proyecta 4,6–4,8 tarjetas. Haría falta guardar el árbitro en `matches` y construir su historial; hasta entonces, el pick se excluye del Top fiable y se muestra con advertencia.
 
-**Córners.** El promedio reciente de córners de Tottenham y Arsenal (10,5 y 10,2) está pegado a la línea 10,5. Nuestro modelo estima 11,0, pero la muestra por equipo es de 4 y 3 partidos. La probabilidad del 86,2% no está respaldada por esa muestra; el pick se excluye.
+**Córners.** El promedio reciente de córners de Tottenham y Arsenal (10,5 y 10,2) está pegado a la línea 10,5. El pronóstico guardado estimaba 7,5 córners con 1 partido en casa y 2 fuera; con la muestra global estima 8,0 y el U10.5 cae de 86,2% a 81,6%. La muestra sigue siendo de 4 y 3 partidos y el promedio externo está por encima del modelo, así que el mercado no es fiable; además, la definición de córners del proveedor puede no coincidir con la de las referencias.
+
+### 26.8 Recálculo con la muestra por sede corregida
+
+`countModel` usaba los promedios de casa/fuera aunque solo hubiera 1–3 partidos. Eso hacía que córners y tarjetas parecieran más seguros de lo que eran. Ahora solo usa la sede si ambos equipos alcanzan `minStatsSample` (3); si no, usa la muestra global. Se recalcularon los 13 partidos aún no iniciados del 6 de diciembre (640 ya habían comenzado).
+
+| Partido | Antes del recálculo | Después del recálculo | Lectura |
+|---|---|---|---|
+| Tottenham–Arsenal | U10.5 córners 86,2%; E 7,5 con 1/2 partidos por sede | O1.5 78,4%; E córners 8,0 con 4/3 partidos globales | El pick de córners deja de ser principal; el O1.5 no tiene señales |
+| Atlético–Betis | U4.5 tarjetas 85,3%; E 2,56 con 2/3 partidos por sede | O1.5 78,7%; E tarjetas 3,66 con 5/6 partidos globales | La probabilidad de tarjetas se acerca a Pinnacle (60,6%) |
+| Schalke–Dortmund | O1.5 96,5% | O1.5 96,5% | Sigue excluido por λ 5,10, sin xG y >90% |
+
+El Top fiable pasó de 6 a 8 picks y los excluidos de 10 a 8. Los 13 pronósticos nuevos elevaron el contador a 3.002 pronósticos, 2.891 filas vigentes y 4.566 reemplazadas; las anuladas siguen en 0.
+
+### 26.9 Combinaciones correlacionadas
+
+Prueba real contra producción (`POST /api/combination`) con Getafe–Valencia y dos patas del mismo mercado:
+
+- **O1.5 + O2.5**: probabilidad conjunta **31,64%**, producto ingenuo 18,61% (lift 1,70). La segunda pata contiene a la primera, así que el resultado correcto es el de O2.5.
+- **Dependencia**: `pairs: OU|over|1.5 ↔ OU|over|2.5: nested`, `hasRedundancy: true`, `externalCompatibility: not_verified`.
+- **Riesgo**: alto. `fairOdds: 3,16` es simplemente 1 / 0,3164, no una cuota ofrecida.
+
+La UI ya no llama «cuota justa» a ese número: muestra «cuota de equilibrio (1 / probabilidad)», advierte que una selección contiene a la otra y que la casa puede rechazar el boleto o liquidarlo como una sola apuesta, y recuerda que la compatibilidad externa no está verificada. Las combinaciones entre mercados correlacionados siguen bloqueadas en el constructor con advertencia.
