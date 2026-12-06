@@ -33,12 +33,12 @@ async function load() {
       i.pick ? `${HF.esc(i.pick.label)} <span class="num muted">${HF.pct(i.pick.probability)}</span>` : '<span class="muted">—</span>',
       i.score ?? `<span class="muted">${HF.esc(i.status)}</span>`,
       i.pick ? HF.outcome(i.pick.outcome, i.pick.void) : '—',
-      i.hitRate === null ? '—' : `${HF.pct(i.hitRate)} <span class="text-xs muted">(${i.graded})</span>`,
+      i.selectionHitRate === null || i.selectionHitRate === undefined ? '—' : `${HF.pct(i.selectionHitRate)} <span class="text-xs muted">(${i.graded})</span>`,
       i.causes.length ? `<span class="text-xs">${i.causes.map((c) => HF.esc(c.text)).join('<br>')}</span>` : '',
     ],
   }));
   HF.table($('tbl'), {
-    columns: ['Fecha y hora ('+HF.kickoffZone()+')', 'Partido', 'Pick principal', 'Resultado', 'Pick', 'Acierto ≥50%', 'Causas detectadas'],
+    columns: ['Fecha y hora ('+HF.kickoffZone()+')', 'Partido', 'Pick principal', 'Resultado', 'Acierto del pick', 'Selecciones ≥50% (secundario)', 'Causas detectadas'],
     rows, empty: 'Aún no hay pronósticos guardados.',
   });
 }

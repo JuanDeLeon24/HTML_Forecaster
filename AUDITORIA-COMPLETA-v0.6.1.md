@@ -1,6 +1,6 @@
 # AUDITORÍA COMPLETA – HTML_FORECASTER v0.6.1
 
-Fecha de generación: 2026-11-28
+Fecha de generación: 2026-11-28 · Actualizado con datos reales: 2026-12-06
 Repositorio: C:\Users\sebas\OneDrive\Escritorio\HTML_Forecaster
 Rama principal: unificacion-v0.6
 Ramas adicionales: feature/nba, feature/nfl
@@ -1055,3 +1055,101 @@ También existen las ramas `feature/nba` y `feature/nfl` en GitHub con esqueleto
 ---
 
 *Documento generado automáticamente a partir de la lectura completa de todos los archivos del repositorio HTML_Forecaster v0.6.1. Incluye todo el código fuente, configuración, documentación y pruebas.*
+
+---
+
+## 26. AUDITORÍA CON DATOS REALES · 2026-12-06
+
+Esta sección se añade después de contrastar la base de producción (`C:\HTML_Forecaster\data\forecaster.db`) con resultados publicados en la web. No sustituye a la auditoría de código: mide cómo se comportó el modelo en las jornadas del 27 de noviembre al 5 de diciembre de 2026.
+
+### 26.1 Qué se midió y qué se corrigió
+
+El porcentaje de acierto que se mostraba en algunas pantallas no era el del pick principal. Se calculaba sobre todas las selecciones con probabilidad ≥50%, incluyendo pares complementarios (over/under, sí/no, 1/X/2). Eso produce una cifra que se parece a la probabilidad media y no representa lo que el usuario apuesta.
+
+Cambios aplicados:
+
+- **`backend/validation/pickAudit.js`**: auditoría de picks principales con IC95 de Wilson, calibración (acierto − probabilidad media), Brier, desglose por día, confianza, probabilidad y mercado, y reconstrucción del Top 5 diario.
+- **`/api/performance`**: nuevo bloque `pickAudit`; se mantiene `predictionAudit` por compatibilidad.
+- **`/api/history`**: `hitRate` ahora es el resultado del pick (1/0); la métrica antigua queda como `selectionHitRate` y la UI la etiqueta como secundaria.
+- **`/api/predictions`**: se añaden `pickWins`, `pickSettled`, `pickLosses`, `pickPrecision` y `stats.pick`. `stats.precision` sigue siendo la precisión de todas las filas para no romper consumidores.
+- **`/api/health` y `/api/predictions`**: `counts.superseded` (filas reemplazadas por una versión nueva del pronóstico) y `counts.annulled` (filas de la versión vigente anuladas al liquidar). Los 4.239 `void` históricos son **reemplazadas**, no apuestas anuladas.
+- **Top confianza**: cada pick lleva `reliable`, `reliability.score` y `riskFlags`. La pestaña muestra por defecto solo picks fiables y permite ver los excluidos. El filtro no altera la probabilidad; solo oculta señales de sobreconfianza.
+- **Córners y tarjetas**: se añaden avisos específicos. En córners, si la línea está a ≤1,5 del promedio reciente de córners de ambos equipos, el pick se excluye (o se marca medio si está a ≤2,5) y se avisa si la muestra es <5 partidos. En tarjetas, se avisa siempre que el modelo no incorpora al árbitro y se aplica la misma regla de proximidad a la línea. Esto excluye del Top fiable a Tottenham–Arsenal (U10.5 córners) y Atlético–Betis (U4.5 tarjetas), que la auditoría externa marcó como riesgo elevado.
+
+### 26.2 Resultado real de los picks principales
+
+Base auditada: 9.917 partidos, 2.812 pronósticos, 7.130 predicciones, 2.495 filas liquidadas, 396 abiertas y 4.239 filas reemplazadas. La liquidación interna coincide con los marcadores reales en las 2.495 filas: 0 discrepancias y 0 filas sin marcador.
+
+| Métrica | Resultado | IC95 |
+|---|---:|---:|
+| Picks principales | **84 / 103 = 81,6%** | 73,0% – 87,9% |
+| Top 5 confianza reconstruido | **37 / 43 = 86,0%** | 72,7% – 93,4% |
+| Top 10 confianza reconstruido | **57 / 69 = 82,6%** | — |
+
+Por día (picks principales): 27 nov 6/6, 28 nov 15/18, 29 nov 15/20, 30 nov 1/3, 1 dic 5/5, 2 dic 19/20, 3 dic 4/6, 4 dic 5/9, 5 dic 14/16.
+
+Por probabilidad:
+
+| Tramo | Aciertos | % | Lectura |
+|---|---:|---:|---|
+| 90–95% | 2/4 | 50,0% | **Sobreconfianza severa**; muestra mínima |
+| 85–90% | 14/15 | 93,3% | Mejor tramo observado |
+| 80–85% | 37/42 | 88,1% | Robusto |
+| 75–80% | 25/33 | 75,8% | Ligeramente sobreconfiado |
+| 70–75% | 6/9 | 66,7% | Peor de lo declarado |
+
+Por grado de confianza: A 13/15 (86,7%), B 24/29 (82,8%), C 45/56 (80,4%), D 2/3 (66,7%). El grado alto acierta más, pero la muestra es pequeña y no es una garantía.
+
+### 26.3 Casos concretos verificados en la web
+
+- **3 dic**: Tottenham 1-1 Fulham (O1.5 acertado), Juventus 2-1 Sassuolo (U3.5 acertado), Omonia 0-0 Pafos (O1.5 fallado), Rijeka 1-2 Dinamo Zagreb (O1.5 acertado), Partizani 0-3 Egnatia (O1.5 acertado), Levski 0-1 Ludogorets (O1.5 fallado). Total 4/6.
+- **4 dic**: Bayern Múnich 1-0 Paderborn. El pick era O1.5 al **91,65%** y falló; otro modelo publicado daba 78,9%. Lens 0-1 Le Havre, pick O1.5 al **91,21%**, también falló.
+- **5 dic**: 14/16 picks principales. Los dos fallos no fueron los de mayor probabilidad.
+- **Hoy 6 dic**: el Top 1 sin filtro es Schalke 04 vs Borussia Dortmund, O1.5 al **96,53%**, con λ total 5,10, un resultado reciente con diferencia ≥4 goles y sin xG. El filtro lo excluye. El primer pick fiable es Getafe vs Valencia, U3.5 al 86,79%.
+
+### 26.4 Diagnóstico
+
+1. **El problema no es el acierto global: es la cola >90%.** El modelo acierta 81,6% de sus picks, pero cuando declara 90–95% solo acierta 2/4. La probabilidad extrema se apoya en resultados recientes muy extremos (1-8, 2-5) y en λ alto, sin xG que module la estimación.
+2. **El Top confianza histórico funciona, pero con muestra pequeña.** 37/43 (86,0%) es mejor que el global, aunque el IC95 es amplio (72,7%–93,4%). No se debe presentar como certeza.
+3. **Los 4.239 `void` no son apuestas anuladas.** Son filas pendientes de versiones anteriores del pronóstico, reemplazadas antes del inicio. Contarlas como anuladas distorsiona la lectura. La versión vigente tiene 0 anuladas.
+4. **Las value bets prácticamente no se están recomendando.** 45 liquidadas: 1 aceptada y perdida (−4,12 u), 44 descartadas con 21 aciertos (47,7%) y cuota media 3,724. El filtro de valor es demasiado restrictivo o el mercado no ofrece edge; no debe usarse como fuente principal.
+5. **No existen informes formales guardados de días pasados.** La auditoría se reconstruyó desde `logs/predictions.log`, `logs/system.log`, la base de datos y `/api/history`; la verificación web se hizo para los partidos citados, no para todos.
+
+### 26.5 Recomendación operativa
+
+- Usar la pestaña **Top confianza filtrada** como vista por defecto. No apostar por el simple hecho de que una probabilidad sea ≥90%; en esta muestra ese tramo es el peor.
+- Tratar los picks con `riskFlags` como advertencias, no como prohibiciones automáticas: un solo resultado extremo no invalida el pick, pero dos señales medias o una alta sí lo excluyen del Top fiable.
+- No interpretar el 81,6% como rendimiento futuro. El IC95 (73,0%–87,9%) sigue siendo compatible con un rendimiento menor.
+- Antes de cambiar pesos o cuotas, acumular más jornadas y repetir esta auditoría. Con 103 picks, un solo resultado mueve el porcentaje casi un punto.
+
+### 26.6 Limitaciones
+
+- La muestra es pequeña y no es un backtest walk-forward: los picks se reconstruyeron a posteriori.
+- La verificación web cubre los partidos citados, no las 2.495 filas.
+- El filtro de fiabilidad es una regla heurística basada en esta muestra; no está validada fuera de muestra.
+- La API-Football tenía la cuota diaria agotada y Wplay devolvía HTTP 404; la auditoría usó la base ya guardada y Football-Data como respaldo.
+
+### 26.7 Contraste con la auditoría externa del 6 de diciembre
+
+La auditoría externa comparó los 10 pronósticos del día con Taktik, Accurena y Matchday Briefing. Esas referencias son estimaciones, no resultados ni probabilidades certificadas, pero coinciden en dos alertas que el filtro ya detecta: Schalke–Dortmund y los mercados de córners/tarjetas.
+
+| Partido | Nuestro pick | Nuestra prob. | Conf. / dato | Referencia externa | Lectura |
+|---|---|---:|---:|---:|---|
+| Getafe–Valencia | U3.5 goles | 86,8% | 76 / 81 | 83% | Favorable; sin señales |
+| Rennes–Brest | O1.5 goles | 87,0% | 70 / 66 | 82% | Favorable; un resultado extremo reciente |
+| Milan–Parma | 1X | 84,3% | 70 / 77 | — | Favorable; sin señales |
+| Athletic–Real Madrid | O1.5 goles | 84,6% | 74 / 78 | 83% | Favorable; un resultado extremo reciente |
+| Marseille–Nice | O1.5 goles | 83,7% | 74 / 78 | 78% | Moderado; un resultado extremo reciente |
+| Schalke–Dortmund | O1.5 goles | 96,5% | 77 / 69 | 77%–82% | **Excluido**: >90%, λ 5,10, sin xG |
+| Juventus–Udinese | U3.5 goles | 80,4% | 79 / 83 | 72% | Moderado; sin señales |
+| Elversberg–Stuttgart | O1.5 goles | 88,2% | 62 / 46 | — | **Excluido**: calidad 46 |
+| Tottenham–Arsenal | U10.5 córners | 86,2% | 69 / 86 | — | **Excluido**: línea a 0,5 del promedio 11,0 y muestra corta |
+| Atlético–Betis | U4.5 tarjetas | 85,3% | 70 / 93 | ~4,6–4,8 tarjetas | **Excluido**: modelo sin árbitro y línea a 1,3 del promedio del modelo |
+
+Tras aplicar el filtro, el Top fiable queda en 6 picks: Getafe, Rennes, Milan, Athletic, Marseille y Juventus. Es el mismo conjunto que la auditoría externa considera favorable o moderado, salvo Schalke (que la auditoría externa llama moderado pero no considera fiable al 96,5%) y con Milan incluido.
+
+**Sobre la sobreconfianza sistemática.** La auditoría externa observa que nuestras probabilidades son más altas que las referencias. En la muestra liquidada, sin embargo, la probabilidad media de los 103 picks fue 81,16% y el acierto observado 81,55% (brecha +0,39 puntos). El problema no es un sesgo global: está concentrado en el tramo >90% (2/4) y en mercados con variables no modeladas (árbitro en tarjetas, línea muy cercana al promedio en córners). Bajar todas las probabilidades un 5%–10% habría empeorado la calibración de los tramos 80–90%, que son los que más aportan.
+
+**Tarjetas.** El modelo actual (`backend/analyzers/cards.js`) reconoce explícitamente que no modela al árbitro. Para Atlético–Betis estima 3,2 tarjetas, mientras que la referencia externa proyecta 4,6–4,8 y Pinnacle da una cuota de 1,65 (60,6% implícito) frente a nuestro 85,3%. Esa discrepancia no se resuelve con la muestra actual: haría falta guardar el árbitro en `matches` y construir su historial de tarjetas. Hasta entonces, el pick se excluye del Top fiable y se muestra con advertencia.
+
+**Córners.** El promedio reciente de córners de Tottenham y Arsenal (10,5 y 10,2) está pegado a la línea 10,5. Nuestro modelo estima 11,0, pero la muestra por equipo es de 4 y 3 partidos. La probabilidad del 86,2% no está respaldada por esa muestra; el pick se excluye.

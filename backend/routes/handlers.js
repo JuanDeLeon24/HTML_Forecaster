@@ -17,6 +17,7 @@ const { isIsoDate, today, nowSec, localDate, shiftDate } = require('../lib/dates
 const { buildRankings, opportunitiesFor } = require('../engine/ranking');
 const { jointProbability } = require('../engine/combinations');
 const { fullReport, monitoring } = require('../validation/metrics');
+const { auditPicks } = require('../validation/pickAudit');
 const { runBacktests } = require('../backtesting');
 const { collect1X2, blendLoss } = require('../learning/weights');
 const { detectDrift } = require('../learning/walkForward');
@@ -128,8 +129,12 @@ const routes = [
     const params = getModelParams(repos);
     const groups = collect1X2(repos);
     const drift = detectDrift(groups.map((g) => blendLoss(g, params.ensemble)).filter((x) => x !== null));
+    const filters = { from: fromOf(query.from), to: toOf(query.to), market: query.market || undefined,
+      tournamentId: query.tournament || undefined, teamId: query.team || undefined, onlyPicks: true };
     return {
       ...fullReport(rows), params, learnedHistory: repos.allParams(), monitoring: monitoring(rows, config.timezone),
+      // Auditoría específica del pick principal: una selección por partido, IC95 y Top confianza diario.
+      pickAudit: auditPicks(repos.settledPredictions(filters), { topN: 5 }),
       trainingHistory: repos.trainingHistory ? repos.trainingHistory(30) : [], calibrationResults: repos.latestCalibration ? repos.latestCalibration() : [], drift,
     };
   }],
@@ -146,7 +151,11 @@ const routes = [
           forecastId: i.forecast_id, matchId: i.match_id, startTime: i.start_time, status: i.status, tournament: i.tournament_name,
           match: `${i.home_name} vs ${i.away_name}`, score: i.home_goals !== null ? `${i.home_goals}-${i.away_goals}` : null,
           pick: p ? { label: label(p, { home: i.home_name, away: i.away_name }), probability: p.probability, outcome: p.outcome, void: p.void } : null,
-          hitRate: i.total_hp ? i.hits_hp / i.total_hp : null, graded: i.total_hp, settled: i.settled, modelVersion: i.model_version,
+          // Acierto del pick principal. El antiguo hitRate contaba todas las selecciones ≥50%
+          // (incluidas complementarias) y sobreestimaba el resultado que ve el usuario.
+          hitRate: p && !p.void && (p.outcome === 0 || p.outcome === 1) ? p.outcome : null,
+          selectionHitRate: i.total_hp ? i.hits_hp / i.total_hp : null,
+          graded: i.total_hp, settled: i.settled, modelVersion: i.model_version,
           causes: post?.causes ?? [],
         };
       }),
@@ -156,9 +165,18 @@ const routes = [
 
   ['GET', '/predictions', ({query})=>{
     const limit=Math.min(1000,Math.max(1,Number.parseInt(query.limit,10)||100)),offset=Math.max(0,Math.min(1000000,Number.parseInt(query.offset,10)||0));
-    const repos=services.getRepos(), {rows,stats}=repos.predictionPage({from:fromOf(query.from),to:toOf(query.to),market:query.market||undefined,tournamentId:query.tournament||undefined,teamId:query.team||undefined,onlyPicks:query.onlyPicks==='1',limit,offset});
+    const filters={from:fromOf(query.from),to:toOf(query.to),market:query.market||undefined,tournamentId:query.tournament||undefined,teamId:query.team||undefined};
+    const repos=services.getRepos(), {rows,stats}=repos.predictionPage({...filters,onlyPicks:query.onlyPicks==='1',limit,offset});
     const predictions=rows.map(p=>({forecastId:p.forecast_id,matchId:p.match_id,startTime:p.start_time,status:p.status,tournament:p.tournament_name,match:p.home_name+' vs '+p.away_name,score:p.home_goals!=null&&p.away_goals!=null?p.home_goals+'-'+p.away_goals:null,market:p.market,selection:p.selection,line:p.line,probability:p.probability,outcome:p.outcome,outcomeLabel:p.void?'anulada':p.outcome===1?'acertada':p.outcome===0?'fallada':'pendiente',void:p.void,createdAt:p.created_at,settledAt:p.settled_at}));
-    stats.precision=stats.acertadas+stats.falladas?100*stats.acertadas/(stats.acertadas+stats.falladas):null;
+    // Precisión sobre picks principales (una fila por partido). La precisión sobre todas
+    // las filas mezcla over/under y 1/X/2 complementarios, así que se expone aparte.
+    const pickRows=repos.settledPredictions({...filters,onlyPicks:true});
+    const pickWins=pickRows.filter(r=>r.outcome===1).length, pickSettled=pickRows.length;
+    stats.selectionPrecision=stats.acertadas+stats.falladas?100*stats.acertadas/(stats.acertadas+stats.falladas):null;
+    stats.precision=stats.selectionPrecision;
+    stats.pickWins=pickWins; stats.pickSettled=pickSettled; stats.pickLosses=pickSettled-pickWins;
+    stats.pickPrecision=pickSettled?100*pickWins/pickSettled:null;
+    stats.pick={n:pickSettled,wins:pickWins,losses:pickSettled-pickWins,precision:stats.pickPrecision};
     return {predictions,stats,counts:repos.counts(),limit,offset};
   }],
 

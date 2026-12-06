@@ -74,6 +74,21 @@ function renderAccuracy(){
   '<h3 class="font-bold">Sensibilidad a umbrales (descriptiva, no validación futura)</h3>'+table(['Probabilidad mínima','N','Aciertos','IC95','Cobertura de picks','Brier'],a.thresholds.map(x=>[pct(x.threshold),x.n,pct(x.hitRate),ci(x.interval),pct(x.coverage),HF.n(x.brier,3)]))+
   ['byMarket','byTournament','bySelection'].map((k,i)=>'<details '+(i===0?'open':'')+'><summary class="font-bold">'+['Por mercado','Por liga','Por selección y línea'][i]+'</summary>'+table(['Grupo','N','Aciertos','IC95','P media','Brier'],a[k].map(x=>[x.name,x.n,pct(x.hitRate),ci(x.interval),pct(x.meanProbability),HF.n(x.brier,3)]))+'</details>').join('')+
   '<h3 class="font-bold">Comparador 1X2 · muestras pareadas</h3><p class="text-xs muted">Cada candidato se compara con el ensamble en los mismos partidos, no es una autorización automática de cambio.</p>'+table(['Modelo','N','Aciertos modelo','Aciertos ensamble','Brier modelo','Brier ensamble','Log loss modelo','Log loss ensamble'],(report.modelComparison||[]).map(x=>[x.name,x.n,pct(x.hitRate),pct(x.baselineHitRate),HF.n(x.brier,3),HF.n(x.baselineBrier,3),HF.n(x.logLoss,3),HF.n(x.baselineLogLoss,3)]));
+  const pa=report.pickAudit;
+  if(pa){
+    const top=pa.topOverall||{};
+    el.innerHTML+='<h3 class="font-bold">Top confianza · picks principales</h3>'+
+      '<div class="grid grid-cols-2 md:grid-cols-4 gap-3">'+[
+        ['Pick principal',pct(pa.hitRate),pa.wins+' / '+pa.n],
+        ['Top 5 diario',pct(top.hitRate),(top.wins??0)+' / '+(top.n??0)],
+        ['Brecha calibración',pa.calibrationGap===null?'—':pct(pa.calibrationGap),'acierto − probabilidad media'],
+        ['Brier pick',HF.n(pa.brier,3),ci(pa.interval)],
+      ].map(([l,v,s])=>'<div class="panel kpi"><div class="l">'+HF.esc(l)+'</div><div class="v num">'+HF.esc(v)+'</div><div class="text-xs muted">'+HF.esc(s)+'</div></div>').join('')+'</div>'+
+      '<p class="text-xs muted">El Top 5 diario se reconstruye ordenando los picks de cada fecha por probabilidad × confianza. No es una garantía de resultados futuros; la muestra por día es pequeña.</p>'+
+      '<h4 class="font-bold">Por día</h4>'+table(['Fecha','Picks','Top 5 aciertos','Top 5 %','IC95 Top 5','Todos los picks'],(pa.topDaily||[]).slice(0,14).map(x=>[x.date,x.candidates,(x.wins??0)+' / '+x.n,pct(x.hitRate),ci(x.interval),pct(x.all?.hitRate)]))+
+      '<h4 class="font-bold">Por confianza</h4>'+table(['Grado','N','Aciertos','%','IC95','P media','Brecha'],(pa.byConfidence||[]).map(x=>[x.name,x.n,x.wins,pct(x.hitRate),ci(x.interval),pct(x.meanProbability),pct(x.calibrationGap)]))+
+      '<h4 class="font-bold">Por probabilidad</h4>'+table(['Tramo','N','Aciertos','%','IC95','P media','Brecha'],(pa.byProbability||[]).map(x=>[x.name,x.n,x.wins,pct(x.hitRate),ci(x.interval),pct(x.meanProbability),pct(x.calibrationGap)]));
+  }
 }
 function render() {
   const o = report.overall;

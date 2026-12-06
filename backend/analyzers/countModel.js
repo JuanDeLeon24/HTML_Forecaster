@@ -17,13 +17,17 @@ function countModel(home, away, h2hAvg, h2hN, lines, key, params = config.model,
   if (hp.n < params.minStatsSample || ap.n < params.minStatsSample) {
     return { available: false, reason: `Muestra insuficiente de estadísticas (local ${hp.n}, visitante ${ap.n}; mínimo ${params.minStatsSample})`, homeN: hp.n, awayN: ap.n };
   }
-  // Usar valores por sede si se proporcionan, si no usar los globales del perfil
-  const forHome = homeFor ?? hp.for;
-  const againstHome = homeAgainst ?? hp.against;
-  const forAway = awayFor ?? ap.for;
-  const againstAway = awayAgainst ?? ap.against;
-  const nHome = homeN ?? hp.n;
-  const nAway = awayN ?? ap.n;
+  // Usar valores por sede solo si la muestra por sede alcanza el mínimo. Con 1–2
+  // partidos en casa/fuera el promedio por sede es ruido y puede mover la línea
+  // varios puntos (p. ej. córners 10,5 vs. una estimación de 7,5).
+  const useVenue = Number.isFinite(homeN) && Number.isFinite(awayN)
+    && homeN >= params.minStatsSample && awayN >= params.minStatsSample;
+  const forHome = useVenue ? homeFor : hp.for;
+  const againstHome = useVenue ? homeAgainst : hp.against;
+  const forAway = useVenue ? awayFor : ap.for;
+  const againstAway = useVenue ? awayAgainst : ap.against;
+  const nHome = useVenue ? homeN : hp.n;
+  const nAway = useVenue ? awayN : ap.n;
   const eh = (forHome + againstAway) / 2;
   const ea = (forAway + againstHome) / 2;
   let total = eh + ea;

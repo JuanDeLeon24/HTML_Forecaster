@@ -1,7 +1,7 @@
 /* Dashboard principal: partidos del día + rankings Top 10 + recolección. */
 HF.pages.index = (root) => {
 const $ = (id) => document.getElementById(id);
-const state = { date: HF.param('date') || HF.today(), matches: [], rankings: null, tab: 'opportunities', suggestion: null, coverageMode:'all', minProbability:65 };
+const state = { date: HF.param('date') || HF.today(), matches: [], rankings: null, tab: 'confidence', suggestion: null, coverageMode:'all', minProbability:65, showExcluded:false };
 root.innerHTML = `
   <section class="flex flex-wrap items-end gap-3">
     <div>
@@ -140,10 +140,13 @@ function renderKpis() {
   ];
   const o = state.perf?.overall;
   const pk = state.perf?.roi;
+  const pa = state.perf?.pickAudit;
+  const top = pa?.topOverall;
   kp.push(
     ['Brier histórico', o?.n ? HF.n(o.brier, 3) : '—', o?.n ? `${o.n} predicciones liquidadas` : 'aún sin resultados'],
     ['Calibración (ECE)', o?.n ? HF.pct(o.ece, 1) : '—', 'error medio entre prob. y frecuencia'],
-    ['Acierto picks', state.perf?.picks?.n ? HF.pct(state.perf.picks.accuracy, 1) : '—', state.perf?.picks?.n ? `${state.perf.picks.n} picks` : ''],
+    ['Acierto picks', pa?.n ? HF.pct(pa.hitRate, 1) : '—', pa?.n ? `${pa.wins}/${pa.n} · IC95 ${HF.pct(pa.interval?.low, 1)}–${HF.pct(pa.interval?.high, 1)}` : ''],
+    ['Top 5 confianza', top?.n ? HF.pct(top.hitRate, 1) : '—', top?.n ? `${top.wins}/${top.n} picks diarios` : ''],
     ['Yield picks', pk?.bets ? HF.pct(pk.yield, 1) : '—', pk?.bets ? `${pk.bets} con cuota` : 'sin cuotas liquidadas'],
   );
   $('kpis').innerHTML = kp.map(([l, v, s]) => `<div class="panel kpi"><div class="l">${l}</div><div class="v num">${v}</div><div class="text-xs muted">${s}</div></div>`).join('');
@@ -164,22 +167,41 @@ function renderRanking() {
     HF.table($('rank-body'),{columns:['Fecha y hora','Partido','Mercado','Prob.','Confianza','Cuota registrada','Estado','Resultado'],sortCol:3,rows:rows.map(o=>({text:[HF.dateTime(o.startTime),o.match,o.tournament,o.label,o.status].join(' '),sort:[o.startTime,o.match,o.label,o.probability,o.confidenceScore??-1,o.odds??-1,o.status,resultLabel(o.result)],cells:[HF.esc(HF.dateTime(o.startTime)),`<a href="${HF.link('analysis',{id:o.matchId})}">${HF.esc(o.match)}</a><div class="text-xs muted">${HF.esc(o.tournament||'')}</div>${counts.get(o.matchId)>1?'<div class="text-xs muted">'+counts.get(o.matchId)+' opciones del mismo encuentro · dependencia posible</div>':''}`,HF.esc(o.label),HF.pct(o.probability,1),o.confidenceScore==null?'—':String(o.confidenceScore),o.odds==null?'—':HF.n(o.odds),HF.esc(matchStatus(o.status)),resultBadge(o.result)]}))});
     return;
   }
-  const list = state.rankings?.[state.tab] || [];
+  let list = state.rankings?.[state.tab] || [];
+  let banner = '';
+  if (state.tab === 'confidence') {
+    const all = list;
+    const reliable = state.rankings?.confidenceReliable;
+    const excluded = state.rankings?.confidenceExcluded || [];
+    if (Array.isArray(reliable)) list = state.showExcluded ? all : reliable;
+    banner = `<div class="panel-b flex flex-wrap items-center gap-2 text-xs muted">
+      <span>${state.showExcluded ? 'Vista sin filtro: incluye picks con señales de riesgo.' : 'Vista filtrada: solo picks con fiabilidad suficiente.'}${excluded.length ? ` ${excluded.length} excluido${excluded.length === 1 ? '' : 's'} del Top.` : ''}</span>
+      <button class="btn btn-ghost" id="toggle-excluded">${state.showExcluded ? 'Aplicar filtro de fiabilidad' : 'Ver también los excluidos'}</button>
+      <span>El filtro no cambia la probabilidad: solo oculta señales de sobreconfianza (resultados extremos, λ alto, sin xG o probabilidad ≥90%).</span></div>`;
+  }
+  const attachToggle = () => {
+    const b = $('toggle-excluded');
+    if (b) b.onclick = () => { state.showExcluded = !state.showExcluded; renderRanking(); };
+  };
   if (!list.length) {
-    const msg = state.tab === 'value' ? 'No hay cuotas registradas con valor esperado positivo para esta fecha.' : `Sin pronósticos para esta fecha. Pulsa “Recolectar y pronosticar”${HF.standalone ? ' o importa los datos descargados desde sofascore.com (ver «Datos y ajustes»)' : ''}.`;
-    $('rank-body').innerHTML = `<div class="empty">${msg}</div>`;
+    const msg = state.tab === 'value' ? 'No hay cuotas registradas con valor esperado positivo para esta fecha.'
+      : state.tab === 'confidence' ? 'Ningún pick de esta fecha supera el filtro de fiabilidad. Usa «Ver también los excluidos» para revisar los descartes.'
+      : `Sin pronósticos para esta fecha. Pulsa “Recolectar y pronosticar”${HF.standalone ? ' o importa los datos descargados desde sofascore.com (ver «Datos y ajustes»)' : ''}.`;
+    $('rank-body').innerHTML = banner + `<div class="empty">${msg}</div>`;
+    attachToggle();
     return;
   }
   const extraH = state.tab === 'value' ? '<th>Cuota</th><th>Edge</th><th>EV</th><th>Stake</th>' : state.tab === 'combinations' ? '<th>Tipo de estimación</th><th>Compatibilidad</th>' : '';
-  $('rank-body').innerHTML = `<table class="t"><thead><tr><th>#</th><th>Fecha y hora</th><th>Partido</th><th>Selección</th><th>Prob.</th><th>Confianza</th>${extraH}<th>Dato</th></tr></thead><tbody>${list.map((r, i) => `
+  $('rank-body').innerHTML = banner + `<table class="t"><thead><tr><th>#</th><th>Fecha y hora</th><th>Partido</th><th>Selección</th><th>Prob.</th><th>Confianza</th>${extraH}<th>Dato</th></tr></thead><tbody>${list.map((r, i) => `
     <tr><td class="num muted">${i + 1}</td><td class="num">${HF.esc(HF.dateTime(state.matches.find(m=>m.id===r.matchId)?.startTime??r.startTime))}</td>
       <td><a href="${HF.link('analysis', { id: r.matchId })}">${HF.esc(r.match)}</a><div class="text-xs muted">${HF.esc(r.tournament || '')}</div></td>
-      <td>${HF.esc(r.label)}${r.assumptions?.length ? `<div class="text-xs muted">${HF.esc(r.assumptions.join(' '))}</div>` : ''}</td>
+      <td>${HF.esc(r.label)}${r.assumptions?.length ? `<div class="text-xs muted">${HF.esc(r.assumptions.join(' '))}</div>` : ''}${r.riskFlags?.length ? `<div class="text-xs" style="color:var(--warn)">${r.riskFlags.map((x) => HF.esc(x)).join(' · ')}</div>` : ''}${r.reliable === false ? '<div class="text-xs ko">Excluido del Top fiable</div>' : ''}</td>
       <td class="num" style="min-width:90px">${HF.pct(r.probability, 1)}${HF.pbar(r.probability)}</td>
       <td>${r.confidenceGrade ? HF.cBadge(r.confidenceGrade, r.confidenceScore) : HF.pct(r.confidence, 1)}</td>
       ${state.tab === 'value' ? `<td class="num">${HF.n(r.odds)}</td><td class="num ok">${r.edge !== null && r.edge !== undefined ? '+' + HF.pct(r.edge, 1) : '—'}</td><td class="num ok">+${HF.pct(r.ev, 1)}</td><td class="num">${r.stake !== null && r.stake !== undefined ? HF.n(r.stake) : HF.pct(r.kellyQuarter, 1)}</td>` : ''}
       ${state.tab === 'combinations' ? `<td>${r.probabilityKind==='independence_scenario'?'Independencia no validada':'Matriz / familia'}</td><td class="text-xs muted">Mismo encuentro · no verificada</td>` : ''}
       <td>${HF.qBadge(r.quality, r.qualityScore)}</td></tr>`).join('')}</tbody></table>`;
+  attachToggle();
 }
 
 function renderMatches() {

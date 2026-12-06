@@ -14,14 +14,80 @@ function legScore(f, leg) {
   return f.output.legConfidence?.[legKey({ ...leg, line: leg.line ?? 0 })] ?? f.quality.score;
 }
 
+/** Total esperado del modelo para córners/tarjetas y tamaño de muestra usado. */
+function expectedTotal(f, market) {
+  const label = market === 'CORNERS' ? 'córners' : 'tarjetas';
+  const model = market === 'CORNERS' ? f.output?.corners : f.output?.cards;
+  if (model?.available && Number.isFinite(model.expected)) {
+    return { total: model.expected, n: Math.min(model.homeN ?? 0, model.awayN ?? 0), label };
+  }
+  const h = f.inputs?.profiles?.home, a = f.inputs?.profiles?.away;
+  const key = market === 'CORNERS' ? 'corners' : 'cards';
+  if (Number.isFinite(h?.[key]?.for) && Number.isFinite(a?.[key]?.for)) {
+    return { total: h[key].for + a[key].for, n: Math.min(h[key].n ?? 0, a[key].n ?? 0), label };
+  }
+  return null;
+}
+
+/**
+ * Señales de fiabilidad que no están en la probabilidad: resultados extremos
+ * recientes, λ total muy alto, ausencia de xG con muestra corta, probabilidad
+ * en el tramo >90% (históricamente el peor calibrado) y líneas de córners/tarjetas
+ * pegadas al promedio. No altera la probabilidad; solo etiqueta el pick para que
+ * «Top confianza» pueda excluirlo.
+ */
+function reliabilityFor(f, leg, p, score) {
+  const flags = [];
+  const quality = f.quality?.score ?? 0;
+  if (quality < 60) flags.push({ code: 'datos_insuficientes', level: 'high', text: `Calidad de datos ${quality}/100` });
+  if (Number.isFinite(score) && score < 60) flags.push({ code: 'confianza_baja', level: 'high', text: `Confianza ${score}/100` });
+  const lambdas = f.inputs?.lambdasBase;
+  const total = lambdas && Number.isFinite(lambdas.home) && Number.isFinite(lambdas.away) ? lambdas.home + lambdas.away : null;
+  if (total !== null && total > 4.5) flags.push({ code: 'lambda_extrema', level: 'medium', text: `λ total ${total.toFixed(2)} (>4,5)` });
+  const profiles = [f.inputs?.profiles?.home, f.inputs?.profiles?.away].filter(Boolean);
+  if (profiles.some((x) => (x.matches || []).slice(0, 5).some((m) => Math.abs((m.gf ?? 0) - (m.ga ?? 0)) >= 4))) {
+    flags.push({ code: 'resultado_extremo', level: 'medium', text: 'Resultado reciente con diferencia ≥4 goles' });
+  }
+  if (profiles.some((x) => (x.xg?.n ?? 0) === 0 && (x.n ?? 0) < 20)) {
+    flags.push({ code: 'sin_xg', level: 'low', text: 'Sin xG y muestra corta' });
+  }
+  // El tramo >90% fue el peor calibrado de la muestra (2/4). No se presenta como fiable.
+  if (p >= 0.90) flags.push({ code: 'probabilidad_extrema', level: 'high', text: 'Probabilidad ≥90%: tramo históricamente sobreconfiado' });
+  // Líneas de córners/tarjetas: si la línea está pegada al promedio reciente, el mercado
+  // es mucho más sensible a la muestra y al árbitro que a la probabilidad del modelo.
+  if (leg.market === 'CORNERS' || leg.market === 'CARDS') {
+    if (leg.market === 'CARDS') {
+      flags.push({ code: 'arbitro_no_modelado', level: 'medium', text: 'El modelo no incorpora el árbitro; el total de tarjetas depende de su criterio' });
+    }
+    const expected = expectedTotal(f, leg.market);
+    if (expected && Number.isFinite(Number(leg.line))) {
+      const distance = Math.abs(Number(leg.line) - expected.total);
+      if (distance <= 1.5) {
+        flags.push({ code: 'linea_cerca_promedio', level: 'high', text: `Línea ${leg.line} cerca del promedio ${expected.total.toFixed(1)} de ${expected.label}` });
+      } else if (distance <= 2.5) {
+        flags.push({ code: 'linea_cerca_promedio', level: 'medium', text: `Línea ${leg.line} a ${distance.toFixed(1)} del promedio ${expected.total.toFixed(1)} de ${expected.label}` });
+      }
+      if (expected.n < 5) {
+        flags.push({ code: 'muestra_mercado_corta', level: 'high', text: `Solo ${expected.n} partido${expected.n === 1 ? '' : 's'} con datos de ${expected.label}: promedio poco fiable` });
+      } else if (expected.n < 10) {
+        flags.push({ code: 'muestra_mercado_corta', level: 'medium', text: `${expected.n} partidos con datos de ${expected.label}` });
+      }
+    }
+  }
+  const penalty = flags.reduce((s, x) => s + (x.level === 'high' ? 25 : x.level === 'medium' ? 15 : 10), 0);
+  return { flags, score: Math.max(0, 100 - penalty), reliable: !flags.some((x) => x.level === 'high') && penalty < 30 };
+}
+
 function entry(f, leg, extra = {}) {
   const o = f.output;
   const p = marginal(o, leg);
   const score = legScore(f, leg);
+  const reliability = reliabilityFor(f, leg, p, score);
   return {
     matchId: o.match.id, match: `${o.match.home} vs ${o.match.away}`, tournament: o.match.tournament, startTime: o.match.startTime,
     market: leg.market, selection: leg.selection, line: leg.line ?? 0, label: label(leg, { home: o.match.home, away: o.match.away }),
     probability: round(p), confidence: round(rankIndex(p, score)), confidenceScore: score, confidenceGrade: grade(score), quality: f.quality.grade, qualityScore: f.quality.score,
+    reliability, reliable: reliability.reliable, riskFlags: reliability.flags.map((x) => x.text),
     ...extra,
   };
 }
@@ -36,11 +102,13 @@ function topBy(forecasts, leg, n = 10) {
 
 function buildRankings(allForecasts, n = 10) {
   const forecasts = allForecasts.filter((f) => f.output?.status === 'ok');
-  const confidence = forecasts
+  const confidenceAll = forecasts
     .filter((f) => f.output.pick)
     .map((f) => entry(f, f.output.pick))
-    .sort((a, b) => b.confidence - a.confidence)
-    .slice(0, n);
+    .sort((a, b) => b.confidence - a.confidence);
+  const confidence = confidenceAll.slice(0, n);
+  const confidenceReliable = confidenceAll.filter((x) => x.reliable).slice(0, n);
+  const confidenceExcluded = confidenceAll.filter((x) => !x.reliable).slice(0, n);
 
   const value = forecasts
     .flatMap((f) => (f.output.value || []).filter((v) => (v.accepted ?? v.ev > 0) && v.ev > 0).map((v) => entry(f, v, { odds: v.odds, ev: v.ev, edge: v.edge ?? null, stake: v.stake ?? null, kellyQuarter: v.kellyFractional ?? v.kellyQuarter })))
@@ -58,6 +126,8 @@ function buildRankings(allForecasts, n = 10) {
 
   return {
     confidence,
+    confidenceReliable,
+    confidenceExcluded,
     value,
     combinations,
     btts: topBy(forecasts, { market: 'BTTS', selection: 'yes', line: 0 }, n),

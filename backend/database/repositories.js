@@ -541,7 +541,11 @@ function createRepositories(db) {
   function counts() {
     return db.get(`SELECT (SELECT COUNT(*) FROM matches) AS matches, (SELECT COUNT(*) FROM matches WHERE status='finished') AS finished,
       (SELECT COUNT(*) FROM teams) AS teams, (SELECT COUNT(*) FROM match_stats WHERE available=1) AS stats,
-      (SELECT COUNT(*) FROM forecasts) AS forecasts, (SELECT COUNT(*) FROM predictions WHERE outcome IS NOT NULL AND void=0) AS settled`);
+      (SELECT COUNT(*) FROM forecasts) AS forecasts, (SELECT COUNT(*) FROM predictions WHERE outcome IS NOT NULL AND void=0) AS settled,
+      -- Reemplazadas: filas pendientes de una versión anterior del pronóstico.
+      -- Anuladas: filas de la versión vigente anuladas al liquidar (partido cancelado).
+      (SELECT COUNT(*) FROM predictions p JOIN forecasts f ON f.id=p.forecast_id WHERE f.is_latest=0 AND p.void=1) AS superseded,
+      (SELECT COUNT(*) FROM predictions p JOIN forecasts f ON f.id=p.forecast_id WHERE f.is_latest=1 AND p.void=1) AS annulled`);
   }
 
   return {
