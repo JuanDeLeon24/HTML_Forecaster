@@ -19,6 +19,7 @@ const { jointProbability } = require('../engine/combinations');
 const { fullReport, monitoring } = require('../validation/metrics');
 const { auditPicks } = require('../validation/pickAudit');
 const { auditLines } = require('../validation/lineAudit');
+const { auditSnapshots } = require('../validation/snapshotAudit');
 const { runBacktests } = require('../backtesting');
 const { collect1X2, blendLoss } = require('../learning/weights');
 const { detectDrift } = require('../learning/walkForward');
@@ -125,7 +126,7 @@ const routes = [
     }));
     const identity=r=>[r.matchId,r.forecastId,r.market,r.selection,r.line,r.probability];
     if(JSON.stringify(rows.map(identity))!==JSON.stringify(body.rows.map(r=>r&&identity(r))))throw new ApiError(409,'El ranking cambió; vuelve a cargar para registrar la vista exacta.');
-    if(!rows.some(r=>r.issuedAt<at&&r.startTime>at))return {saved:false,reason:'Sin pronósticos futuros en la vista'};
+    if(!rows.some(r=>Number.isFinite(r.issuedAt)&&r.issuedAt<=at&&r.startTime>at))return {saved:false,reason:'Sin pronósticos futuros en la vista'};
     const saved=repos.saveRankingSnapshot(date,mode,rows,at);
     return {saved:true,id:saved.id,capturedAt:saved.captured_at};
   }],
@@ -158,6 +159,7 @@ const routes = [
       // Auditoría específica del pick principal: una selección por partido, IC95 y Top confianza diario.
       pickAudit: auditPicks(repos.topConfidenceRows(filters), { topN: 10 }),
       lineAudit: auditLines(rows),
+      snapshotAudit: auditSnapshots(repos.firstRankingSnapshots(query.from||null,query.to||null),repos.settledPredictions({from:fromOf(query.from),to:toOf(query.to)})),
       trainingHistory: repos.trainingHistory ? repos.trainingHistory(30) : [], calibrationResults: repos.latestCalibration ? repos.latestCalibration() : [], drift,
     };
   }],
@@ -305,8 +307,8 @@ const routes = [
     const line = (arr) => arr.map(esc).join(',');
     let rows;
     if (query.type === 'value') {
-      rows = [line(['fecha', 'partido', 'mercado', 'seleccion', 'linea', 'cuota', 'prob_modelo', 'prob_implicita', 'edge', 'ev', 'stake', 'confianza', 'aceptada', 'motivo', 'resultado', 'beneficio'])];
-      for (const v of repos.valueBetsBetween(0, 2 ** 31)) rows.push(line([new Date(v.start_time * 1000).toISOString(), `${v.home_name} vs ${v.away_name}`, v.market, v.selection, v.line, v.odds, v.model_probability, v.bookmaker_probability, v.edge_percent, v.expected_value, v.stake, v.confidence_score, v.accepted, v.discard_reason, v.outcome, v.profit]));
+      rows = [line(['fecha', 'partido', 'mercado', 'seleccion', 'linea', 'cuota', 'prob_modelo', 'prob_implicita', 'edge', 'ev', 'stake', 'confianza', 'aceptada', 'motivo', 'resultado', 'beneficio','match_id','forecast_id','version_modelo','emitido_utc'])];
+      for (const v of repos.valueBetsBetween(0, 2 ** 31)) rows.push(line([new Date(v.start_time * 1000).toISOString(), `${v.home_name} vs ${v.away_name}`, v.market, v.selection, v.line, v.odds, v.model_probability, v.bookmaker_probability, v.edge_percent, v.expected_value, v.stake, v.confidence_score, v.accepted, v.discard_reason, v.outcome, v.profit,v.match_id,v.forecast_id,v.model_version,v.created_at?new Date(v.created_at*1000).toISOString():null]));
     } else {
       const filter={from:fromOf(query.from),to:toOf(query.to),market:query.market||undefined,tournamentId:query.tournament||undefined,teamId:query.team||undefined,onlyPicks:query.onlyPicks==='1'};
       const all=[];

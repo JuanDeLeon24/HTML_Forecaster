@@ -33,6 +33,13 @@ test('integración API: recolectar → pronosticar → consultar todos los endpo
   assert.ok(detail.body.modelPredictions.length >= 6, 'predicciones por modelo guardadas');
   const rk = (await dispatch('GET', '/rankings', { date })).body;
   assert.ok(rk.confidence[0].confidenceGrade);
+  const capture={date,mode:'unfiltered',rows:rk.confidence};
+  const snap=await dispatch('POST','/rankings/snapshot',{},capture);
+  assert.equal(snap.status,200);assert.equal(snap.body.saved,true);
+  const again=await dispatch('POST','/rankings/snapshot',{},capture);assert.equal(again.body.id,snap.body.id);
+  assert.equal((await dispatch('GET','/rankings/snapshots',{date})).body.items.length,1);
+  const stale=await dispatch('POST','/rankings/snapshot',{}, {...capture,rows:[]});assert.equal(stale.status,409);
+  assert.equal((await dispatch('GET','/performance')).body.snapshotAudit[0].pending,rk.confidence.length);
   const combo = await dispatch('POST', '/combination', {}, { matchId: id, legs: [{ market: '1X2', selection: '1' }, { market: 'OU', selection: 'over', line: 2.5 }] });
   assert.ok(combo.body.joint > 0 && combo.body.joint < 1);
   const vb = (await dispatch('GET', '/value-bets', { date })).body;

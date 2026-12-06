@@ -186,7 +186,7 @@ function renderRanking() {
     if(state.tab==='confidence'&&list.length&&state.date===HF.today()){
       const el=$('snapshot-state');const body={date:state.date,mode:state.showExcluded?'unfiltered':'filtered',rows:list.map(r=>({matchId:r.matchId,forecastId:r.forecastId,market:r.market,selection:r.selection,line:r.line,probability:r.probability}))};
       if(el)el.textContent='Registrando vista…';
-      HF.api('/rankings/snapshot',{method:'POST',body}).then(r=>{if(el?.isConnected)el.textContent=r.saved?'Vista registrada #'+r.id:r.reason||'Sin captura';}).catch(err=>{if(el?.isConnected)el.textContent='No se registró: '+err.message;});
+      HF.api('/rankings/snapshot',{method:'POST',body:JSON.stringify(body)}).then(r=>{if(el?.isConnected)el.textContent=r.saved?'Vista registrada #'+r.id:r.error||r.reason||'Sin captura';}).catch(err=>{if(el?.isConnected)el.textContent='No se registró: '+err.message;});
     }
   };
   if (!list.length) {

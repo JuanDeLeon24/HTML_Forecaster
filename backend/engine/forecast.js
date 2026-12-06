@@ -354,14 +354,15 @@ function flattenPredictions({ probabilities: probs, raw, models, oddsRows, pick,
   };
   const comp = (s) => Object.fromEntries(['poisson', 'elo', 'weighted', 'xg', 'logistic', 'classic', 'bivariate'].map((m) => [m, models[m] ? round(models[m][s], 6) : null]));
   for (const s of ['1', 'X', '2']) push('1X2', s, 0, probs['1X2'][s], raw['1X2'][s], comp(s));
-  for (const s of ['1X', 'X2', '12']) push('DC', s, 0, probs.DC[s]);
+  const rawDC={'1X':raw['1X2']['1']+raw['1X2'].X,X2:raw['1X2'].X+raw['1X2']['2'],'12':raw['1X2']['1']+raw['1X2']['2']};
+  for (const s of ['1X', 'X2', '12']) push('DC', s, 0, probs.DC[s],rawDC[s]);
   for (const [line, p] of Object.entries(probs.OU.over)) {
     push('OU', 'over', Number(line), p, raw.OU.over[line]);
     push('OU', 'under', Number(line), 1 - p, 1 - raw.OU.over[line]);
   }
   push('BTTS', 'yes', 0, probs.BTTS.yes, raw.BTTS.yes);
   push('BTTS', 'no', 0, probs.BTTS.no, 1 - raw.BTTS.yes);
-  for (const side of ['home', 'away']) for (const [line, p] of Object.entries(probs.TEAM_OU[side])) push('TEAM_OU', side, Number(line), p);
+  for (const side of ['home', 'away']) for (const [line, p] of Object.entries(probs.TEAM_OU[side])) push('TEAM_OU', side, Number(line), p,raw.TEAM_OU?.[side]?.[line]);
   for (const [mk, lines] of [['CORNERS', CORNER_LINES], ['CARDS', CARD_LINES]]) {
     if (!probs[mk]) continue;
     for (const line of lines) {
