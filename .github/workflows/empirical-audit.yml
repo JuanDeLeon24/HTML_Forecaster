@@ -1,0 +1,25 @@
+name: Empirical historical replay (isolated)
+on:
+  pull_request:
+    branches: [unificacion-v0.6]
+permissions:
+  contents: read
+jobs:
+  replay:
+    if: github.head_ref == 'audit/empirical-2026-11-30'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node --disable-warning=ExperimentalWarning scripts/audit-empirical.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: empirical-audit
+          path: audit-output/
+          if-no-files-found: warn
